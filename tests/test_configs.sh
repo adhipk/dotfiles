@@ -553,7 +553,7 @@ assert_contains "$TMUX_TEMPLATE_HELPER" "ensure_standard_tmux_window.*nvim 2 nvi
 assert_contains "$TMUX_TEMPLATE_HELPER" "ensure_standard_tmux_window.*tuxedo 3 todo" "tmux template starts Tuxedo through the canonical todo wrapper at window 3"
 assert_not_contains "$TMUX_TEMPLATE_HELPER" "[Aa]writ" "tmux template omits the Awrit window type"
 assert_contains "$SCRATCHPADS" "hide_scratchpad_and_restore_focus" "scratchpads toggles feature panels without closing"
-assert_contains "$DOTFILES_MANAGER" 'status-left "$navigation"' "dotfiles manager keeps one thin persistent role bar"
+assert_contains "$DOTFILES_MANAGER" 'exec codex' "dotfiles manager launches Codex directly"
 assert_contains "$DOTFILES_MANAGER" 'scratchpads_bin\" open command' "dotfiles manager uses only the public scratchpad transport"
 assert_contains "$SCRATCHPADS" "restore_origin_focus" "scratchpads restore the originating display and space"
 
