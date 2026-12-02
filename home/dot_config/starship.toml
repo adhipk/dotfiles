@@ -1,3 +1,42 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
-# Keep Starship on defaults unless a prompt setting is intentionally managed here.
+# Keep contextual modules (including runtime versions) on Starship's defaults.
+# $all omits modules already named here; command feedback stays at the end.
+format = '$directory$git_branch$git_commit$git_state$git_status$all$cmd_duration$status$line_break$character'
+
+[directory]
+style = 'bold cyan'
+format = '[$path]($style)[$read_only]($read_only_style)  '
+
+[git_branch]
+style = 'purple'
+format = '[$branch(:$remote_branch)]($style)  '
+
+[git_status]
+style = 'dimmed yellow'
+format = '([$all_status$ahead_behind]($style))'
+conflicted = 'conflicts:${count} '
+stashed = 'stash:${count} '
+deleted = 'deleted:${count} '
+renamed = 'renamed:${count} '
+modified = 'modified:${count} '
+staged = 'staged:${count} '
+untracked = 'untracked:${count} '
+ahead = 'ahead:${count} '
+behind = 'behind:${count} '
+diverged = 'ahead:${ahead_count} behind:${behind_count} '
+up_to_date = ''
+
+[cmd_duration]
+min_time = 2000
+style = 'dimmed white'
+format = '[took $duration]($style) '
+
+[status]
+disabled = false
+style = 'bold red'
+format = '[exit:$status]($style) '
+
+[character]
+success_symbol = '[❯](bold green)'
+error_symbol = '[❯](bold red)'

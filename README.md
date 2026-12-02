@@ -65,6 +65,12 @@ Ghostty's configuration-reload signal to every running Ghostty process,
 including the scratchpad instance. Shortcut edits therefore take effect after
 install without manually pressing `Cmd+Shift+,`.
 
+The managed Starship prompt uses a cyan directory, purple Git branch, and labeled
+Git status counts. Failed commands show their exit code, commands taking at least
+two seconds show their duration, and runtime versions appear in relevant projects.
+`home/dot_config/starship.toml` is installed by the same bootstrap/apply path;
+prompt edits take effect at the next shell prompt.
+
 On another Mac, clone to the path used by the scratchpad workflow and run the
 same bootstrap:
 
