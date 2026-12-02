@@ -5,6 +5,7 @@ import ExtensionKit
 
 struct UtilitiesView: View {
     @ObservedObject var model: UtilityModel
+    @State private var composing = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     var body: some View {
         HSplitView {
@@ -14,6 +15,7 @@ struct UtilitiesView: View {
                     Spacer()
                     Button { importPackage() } label: { Image(systemName: "plus") }.help("Install utility package")
                 }
+                Button("Connect commands…") { composing = true }
                 List(selection: $model.selection) {
                     ForEach(model.utilities) { utility in
                         VStack(alignment: .leading) {
@@ -108,8 +110,8 @@ struct UtilitiesView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Connect your utilities").font(.largeTitle.bold())
-                        Text("Choose an included utility or install a package. Markdown Clipboard works with its included converter. Desktop and terminal integrations use the consumer desktop profile, with required tools shown before you enable them.")
-                        Button("Install a utility…") { importPackage() }
+                        Text("Pick executable scripts and pass the output of each step to the next.")
+                        Button("Connect commands…") { composing = true }
                     }.padding(30)
                     Spacer()
                 }
@@ -124,7 +126,7 @@ struct UtilitiesView: View {
                         .font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding()
                 }.frame(height: 150)
             }.frame(minWidth: 650)
-        }
+        }.sheet(isPresented: $composing) { WorkflowComposer(model: model) }
     }
     private func catalog() -> [URL] {
         guard let root = Bundle.main.resourceURL?.appendingPathComponent("Utilities") else { return [] }
@@ -219,4 +221,68 @@ private struct ShortcutRecorder: View {
         }.onDisappear { finish() }
     }
     private func finish() { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil; recording = false }
+}
+
+private struct WorkflowComposer: View {
+    @ObservedObject var model: UtilityModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var commands = [""]
+    @State private var arguments = [""]
+    @State private var message = ""
+    @State private var busy = false
+    private let available = CommandWorkflow.discover()
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text("Connect commands").font(.title)
+            TextField("Workflow ID (e.g. speak-clipboard)", text: $name)
+            ScrollView {
+                ForEach(commands.indices, id: \.self) { i in
+                    VStack(alignment: .leading) {
+                        HStack {
+                            TextField("Command or executable path", text: $commands[i])
+                            Menu("My scripts") {
+                                ForEach(available, id: \.self) { path in
+                                    Button(URL(fileURLWithPath: path).lastPathComponent) { commands[i] = path }
+                                }
+                            }
+                        }
+                        Text("Arguments (one per line)").font(.caption)
+                        TextEditor(text: $arguments[i]).frame(height: 44)
+                    }.padding(.bottom)
+                }
+            }
+            Button("Pipe output to another command") { commands.append(""); arguments.append("") }
+            Text(message).textSelection(.enabled)
+            HStack {
+                Button("Cancel") { dismiss() }
+                Button("Run once") { submit(save: false) }
+                Button("Save workflow") { submit(save: true) }
+            }
+        }.padding().frame(width: 560, height: 440).disabled(busy)
+    }
+
+    private func submit(save: Bool) {
+        let steps = zip(commands, arguments).map { [$0.0] + ($0.1.isEmpty ? [] : $0.1.components(separatedBy: "\n")) }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                if save {
+                    try await CommandWorkflow.connect(name, steps: steps, lifecycle: model.lifecycle)
+                    model.reload()
+                    model.selection = name
+                    dismiss()
+                } else {
+                    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                    defer { try? FileManager.default.removeItem(at: folder) }
+                    let preview = UtilityLifecycle(store: UtilityStore(root: folder))
+                    try await CommandWorkflow.connect(name, steps: steps, lifecycle: preview)
+                    let result = try await preview.run(name, command: "run")
+                    message = "Exit " + String(result.status) + "\n" + result.output + result.error
+                }
+            } catch { message = error.localizedDescription }
+        }
+    }
 }

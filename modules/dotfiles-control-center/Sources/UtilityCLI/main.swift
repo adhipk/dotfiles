@@ -20,6 +20,27 @@ import ExtensionKit
             print(String(decoding: try encoder.encode(value), as: UTF8.self))
         }
         switch args.first {
+        case "discover":
+            try emit(args.count == 2 ? CommandWorkflow.discover(in: args[1]) : CommandWorkflow.discover())
+        case "connect", "try":
+            guard args.count >= 3 else { throw UtilityError("Expected ID COMMAND [ARG ...] [:: COMMAND ...]") }
+            var steps: [[String]] = [[]]
+            for argument in args.dropFirst(2) {
+                if argument == "::" { steps.append([]) } else { steps[steps.count - 1].append(argument) }
+            }
+            if args.first == "try" {
+                let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                defer { try? FileManager.default.removeItem(at: folder) }
+                let preview = UtilityLifecycle(store: UtilityStore(root: folder))
+                try await CommandWorkflow.connect(args[1], steps: steps, lifecycle: preview)
+                let result = try await preview.run(args[1], command: "run", input: "")
+                FileHandle.standardOutput.write(Data(result.output.utf8))
+                FileHandle.standardError.write(Data(result.error.utf8))
+                guard result.status == 0 else { throw UtilityError("Workflow exited with status " + String(result.status)) }
+            } else {
+                try await CommandWorkflow.connect(args[1], steps: steps, lifecycle: lifecycle)
+                print("Saved " + args[1])
+            }
         case "check" where args.count == 2:
             let path = URL(fileURLWithPath: args[1]); try PackagePaths.validateTree(path)
             try emit(UtilityManifest.load(from: path))
@@ -80,6 +101,9 @@ import ExtensionKit
         default:
             print("""
             dotfiles-utility [--root DIRECTORY] COMMAND
+              discover [DIRECTORY] List executable scripts (defaults to ~/bin)
+              try ID COMMAND [ARG ...] [:: COMMAND ...]   Run once
+              connect ID COMMAND [ARG ...] [:: COMMAND ...]   Save to launcher
               new ID DIRECTORY     Create an independent utility package
               check DIRECTORY      Validate a package without executing it
               install DIRECTORY    Install a trusted local package (initially disabled)
