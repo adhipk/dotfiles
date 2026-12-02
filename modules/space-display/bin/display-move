@@ -1,22 +1,35 @@
 #!/usr/bin/env bash
 # man-me: name=display-move
 # man-me: category=Window and Display
-# man-me: usage=~/.config/yabai/display-move prev|next
-# man-me: description=Move the focused window to the adjacent display while preserving focus.
+# man-me: usage=~/.config/yabai/display-move prev|next [window|space]
+# man-me: description=Move the focused window or entire Space to the adjacent display while preserving focus.
 # man-me: tags=yabai display window focus skhd
 
 set -euo pipefail
 
 direction="${1:-}"
+mode="${2:-window}"
 case "$direction" in
   prev|next) ;;
-  *) printf 'usage: display-move prev|next\n' >&2; exit 2 ;;
+  *) printf 'usage: display-move prev|next [window|space]\n' >&2; exit 2 ;;
 esac
 
-window_json="$(yabai -m query --windows --window)"
-window_id="$(printf '%s' "$window_json" | jq -r '.id // empty')"
-current_display="$(printf '%s' "$window_json" | jq -r '.display // empty')"
-[[ -n "$window_id" && -n "$current_display" ]] || { printf 'display-move: no focused window\n' >&2; exit 1; }
+case "$mode" in
+  window)
+    window_json="$(yabai -m query --windows --window)"
+    window_id="$(printf '%s' "$window_json" | jq -r '.id // empty')"
+    current_display="$(printf '%s' "$window_json" | jq -r '.display // empty')"
+    [[ -n "$window_id" && -n "$current_display" ]] || { printf 'display-move: no focused window\n' >&2; exit 1; }
+    ;;
+  space)
+    space_json="$(yabai -m query --spaces --space)"
+    space_index="$(printf '%s' "$space_json" | jq -r '.index // empty')"
+    space_uuid="$(printf '%s' "$space_json" | jq -r '.uuid // empty')"
+    current_display="$(printf '%s' "$space_json" | jq -r '.display // empty')"
+    [[ -n "$space_index" && -n "$space_uuid" && -n "$current_display" ]] || { printf 'display-move: no focused Space\n' >&2; exit 1; }
+    ;;
+  *) printf 'usage: display-move prev|next [window|space]\n' >&2; exit 2 ;;
+esac
 
 # Display indices are not spatial order. Sort the live arrangement left-to-right,
 # then top-to-bottom for stacked displays, and wrap at both ends.
@@ -27,6 +40,13 @@ target="$(yabai -m query --displays | jq -r --argjson current "$current_display"
     else $ids[(($position + (if $direction == "prev" then -1 else 1 end)) + ($ids | length)) % ($ids | length)] end')"
 [[ -n "$target" ]] || exit 0
 
-yabai -m window "$window_id" --display "$target"
-yabai -m display --focus "$target"
-yabai -m window --focus "$window_id"
+if [[ "$mode" == space ]]; then
+  yabai -m space "$space_index" --display "$target"
+  # Moving a Space can renumber every Space. Follow its stable UUID.
+  moved_index="$(yabai -m query --spaces | jq -er --arg uuid "$space_uuid" '.[] | select(.uuid == $uuid) | .index')"
+  yabai -m space --focus "$moved_index"
+else
+  yabai -m window "$window_id" --display "$target"
+  yabai -m display --focus "$target"
+  yabai -m window --focus "$window_id"
+fi

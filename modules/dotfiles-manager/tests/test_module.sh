@@ -56,8 +56,6 @@ assert_executable "$MANAGER" "module owns the manager command"
 assert_executable "$UI" "module owns the Textual control panel"
 assert_file "$UI.lock" "module pins the control panel dependencies"
 assert_file "$MODULE_DIR/assets/theme.example.tcss" "module owns the editable theme example"
-assert_file "$MODULE_DIR/assets/hermes-skin.yaml" "module owns the optional Hermes skin"
-assert_file "$MODULE_DIR/install/configure-hermes.sh.tmpl" "module owns Hermes skin reconciliation"
 assert_file "$MODULE_DIR/targets/skhdrc.tmpl" "module owns Fn+Comma"
 assert_file "$MODULE_DIR/targets/yabairc.tmpl" "module owns its scratchpad rule"
 
@@ -65,13 +63,13 @@ if yq -e '.id == "dotfiles-manager" and .dataKey == "modules.dotfilesManager"' \
     "$MODULE_DIR/module.yaml" >/dev/null 2>&1 \
   && yq -e '.requires.executables[] | select(. == "uv")' \
     "$MODULE_DIR/module.yaml" >/dev/null 2>&1 \
-  && yq -e '.optional.executables[] | select(. == "hermes")' \
+  && yq -e '.optional.executables[] | select(. == "scratchpads")' \
     "$MODULE_DIR/module.yaml" >/dev/null 2>&1 \
   && yq -e '.state.preserved[] | select(. == "~/.config/dotfiles-manager/theme.tcss")' \
     "$MODULE_DIR/module.yaml" >/dev/null 2>&1; then
   pass "manifest declares the human-first UI boundary"
 else
-  fail "manifest declares the human-first UI boundary" "uv required, Hermes optional, theme preserved" "$(cat "$MODULE_DIR/module.yaml")"
+  fail "manifest declares the human-first UI boundary" "uv required, scratchpads optional, theme preserved" "$(cat "$MODULE_DIR/module.yaml")"
 fi
 
 assert_contains "$DOTFILES_DIR/home/dot_skhdrc.tmpl" \
@@ -82,19 +80,6 @@ assert_contains "$DOTFILES_DIR/home/dot_yabairc.tmpl" \
   "parent mounts one manager window-rule contribution"
 assert_contains "$MANAGER" 'scratchpads_bin" open command' \
   "manager depends only on the public scratchpad transport"
-assert_contains "$MANAGER" 'Ctrl+` Terminal' \
-  "manager owns one persistent three-surface navigation row"
-assert_contains "$MANAGER" '"$manager_command" ui' \
-  "manager session starts on the control panel"
-assert_contains "$MANAGER" 'dotfiles_pref hermes_skin dotfiles-manager' \
-  "manager reads the selected Hermes skin from shared preferences"
-assert_contains "$MANAGER" 'export AGENT_TODO_DIR="$todo_dir"' \
-  "manager agent process receives a profile-private todo store"
-assert_contains "$MODULE_DIR/assets/hermes-skin.yaml" 'banner_logo:' \
-  "managed Hermes skin replaces the startup logo"
-assert_contains "$MODULE_DIR/assets/hermes-skin.yaml" 'banner_hero:' \
-  "managed Hermes skin replaces the startup hero art"
-
 if bash -n "$MANAGER"; then
   pass "manager shell entrypoint parses"
 else
@@ -107,86 +92,41 @@ else
   fail "Textual control panel passes headless interaction tests" "successful self-test" "failed"
 fi
 
-# Source the guarded shell entrypoint and exercise the tmux orchestration
-# without touching the user's live server.
+# Exercise the public launch contract without touching desktop windows.
 source "$MANAGER"
-root="$TEMP_ROOT/root"
-mkdir -p "$root"
-session="dotfiles-manager"
-manager_command="/tmp/dotfiles-manager"
-HAS_SESSION=0
-TERMINAL_PRESENT=0
-AGENT_PRESENT=0
-: > "$ACTIONS_FILE"
-
-tmux() {
-  case "$*" in
-    "has-session -t =dotfiles-manager")
-      [[ "$HAS_SESSION" == 1 ]]
-      ;;
-    "new-session -d -P -F #{window_id} -e DOTFILES_TMUX_TEMPLATE=skip -s dotfiles-manager -c $root -n settings /tmp/dotfiles-manager ui")
-      printf '%s\n' "$*" >> "$ACTIONS_FILE"
-      printf '%s\n' '@1'
-      ;;
-    "list-windows -t =dotfiles-manager: -F #{window_id} #{window_name} #{@dotfiles_manager_role}")
-      if [[ "$HAS_SESSION" == 1 ]]; then
-        printf '%s\n' '@1 settings settings'
-        [[ "$TERMINAL_PRESENT" == 1 ]] && printf '%s\n' '@2 terminal terminal'
-      fi
-      ;;
-    "list-windows -t =dotfiles-manager: -F #{window_id} #{@dotfiles_manager_role}")
-      printf '%s\n' '@1 settings'
-      [[ "$TERMINAL_PRESENT" == 1 ]] && printf '%s\n' '@2 terminal'
-      [[ "$AGENT_PRESENT" == 1 ]] && printf '%s\n' '@3 agent'
-      return 0
-      ;;
-    "new-window -d -P -F #{window_id} -t =dotfiles-manager: -c $root -n terminal")
-      printf '%s\n' "$*" >> "$ACTIONS_FILE"
-      printf '%s\n' '@2'
-      ;;
-    "new-window -d -P -F #{window_id} -t =dotfiles-manager: -c $root -n agent /tmp/dotfiles-manager agent")
-      printf '%s\n' "$*" >> "$ACTIONS_FILE"
-      printf '%s\n' '@3'
-      ;;
-    *)
-      printf '%s\n' "$*" >> "$ACTIONS_FILE"
-      ;;
-  esac
-}
-
-ensure_tmux_session
-assert_action "new-session -d -P -F #{window_id} -e DOTFILES_TMUX_TEMPLATE=skip -s dotfiles-manager -c $root -n settings /tmp/dotfiles-manager ui" \
-  "new manager sessions start directly in settings"
-assert_action "new-window -d -P -F #{window_id} -t =dotfiles-manager: -c $root -n terminal" \
-  "manager creates a persistent shell surface"
-assert_action "set-option -t dotfiles-manager status on" \
-  "manager session keeps its thin navigation row visible"
-assert_contains "$ACTIONS_FILE" 'Ctrl+` Terminal' \
-  "manager status names the direct terminal control"
-assert_contains "$ACTIONS_FILE" 'Ctrl+1 Agent' \
-  "manager status names the direct agent control"
-assert_contains "$ACTIONS_FILE" 'Ctrl+2 Settings' \
-  "manager status names the direct settings control"
-assert_action "select-window -t @1" \
-  "manager selects the control panel by default"
-assert_no_action_fragment "-n agent" \
-  "manager does not start Hermes eagerly"
-
-: > "$ACTIONS_FILE"
-HAS_SESSION=1
-TERMINAL_PRESENT=1
-select_manager_window agent
-assert_action "new-window -d -P -F #{window_id} -t =dotfiles-manager: -c $root -n agent /tmp/dotfiles-manager agent" \
-  "agent action creates Hermes on demand"
-assert_action "set-option -w -t @3 @dotfiles_manager_role agent" \
-  "on-demand agent carries stable manager metadata"
-assert_action "select-window -t @3" \
-  "agent action switches to its exact window ID"
-
-: > "$ACTIONS_FILE"
-select_manager_window terminal
-assert_action "select-window -t @2" \
-  "terminal action switches to the persistent shell by role"
+root="$TEMP_ROOT/root with spaces"
+mkdir -p "$root" "$TEMP_ROOT/bin"
+root="$(cd "$root" && pwd -P)"
+manager_command="/tmp/manager with spaces"
+scratchpads_bin="$TEMP_ROOT/bin/scratchpads"
+export ACTIONS_FILE
+cat > "$scratchpads_bin" <<'MOCK'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$ACTIONS_FILE"
+MOCK
+chmod +x "$scratchpads_bin"
+open_manager
+expected=$(printf '%s\n' open command dotfiles_manager codex "$root" '/tmp/manager\ with\ spaces agent')
+if [[ "$(cat "$ACTIONS_FILE")" == "$expected" ]]; then
+  pass "manager opens a direct agent command with a safely quoted path"
+else
+  fail "direct floating agent launch" "$expected" "$(cat "$ACTIONS_FILE")"
+fi
+cat > "$TEMP_ROOT/bin/codex" <<'MOCK'
+#!/usr/bin/env bash
+pwd -P > "$ACTIONS_FILE"
+printf '%s\n' "$#" >> "$ACTIONS_FILE"
+MOCK
+cat > "$TEMP_ROOT/bin/tmux" <<'MOCK'
+#!/usr/bin/env bash
+exit 99
+MOCK
+chmod +x "$TEMP_ROOT/bin/codex" "$TEMP_ROOT/bin/tmux"
+if (PATH="$TEMP_ROOT/bin:$PATH"; run_agent) && [[ "$(cat "$ACTIONS_FILE")" == "$(printf '%s\n0' "$root")" ]]; then
+  pass "agent runs Codex in the repository without invoking tmux"
+else
+  fail "direct Codex execution" "$root and zero arguments" "$(cat "$ACTIONS_FILE")"
+fi
 
 # Validate the optional parent boundary: disabling and physically removing the
 # child folder must leave unrelated scratchpad behavior renderable.

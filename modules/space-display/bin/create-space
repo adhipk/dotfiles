@@ -31,14 +31,82 @@ move_focused_window=false
 window_json=""
 window_id=""
 window_app=""
+new_window_rule=""
+new_window_app=""
+new_window_before_ids='[]'
+
+cleanup_new_window() {
+  local hidden_id hidden_ids
+  [ -n "$new_window_rule" ] || return 0
+  # Remove any unconsumed rule first, so a later window cannot become hidden.
+  yabai -m rule --remove "$new_window_rule" >/dev/null 2>&1 || true
+  hidden_ids="$(yabai -m query --windows | jq -r \
+    --arg app "$new_window_app" --argjson before "$new_window_before_ids" '
+    .[] | select(.app == $app and (.scratchpad // "") == "")
+    | select(.opacity == 0.0001)
+    | select(.id as $id | $before | index($id) | not) | .id')" || return 0
+  while IFS= read -r hidden_id; do
+    [ -n "$hidden_id" ] || continue
+    # Zero restores yabai-managed opacity; it does not mean transparent.
+    yabai -m window "$hidden_id" --opacity 0.0 >/dev/null 2>&1 || true
+  done <<<"$hidden_ids"
+}
+
+trap cleanup_new_window EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 open_default_new_window() {
-  local before_ids original_app candidates
-  command -v skhd >/dev/null 2>&1 || return 1
-  original_app="$(yabai -m query --windows --window | jq -r '.app // empty')"
+  local before_ids original_app original_pid original_window candidates app_pattern
+  local rule_args
+  command -v python3 >/dev/null 2>&1 || return 1
+  original_window="$(yabai -m query --windows --window)"
+  original_app="$(printf '%s' "$original_window" | jq -r '.app // empty')"
+  original_pid="$(printf '%s' "$original_window" | jq -r '.pid // empty')"
+  [[ "$original_pid" =~ ^[1-9][0-9]*$ ]] || return 1
   before_ids="$(yabai -m query --windows | jq '[.[].id]')"
 
-  skhd -k "cmd - n"
+  # Arm this before sending Cmd+n, rather than hiding an already visible window
+  # after polling. Tiny nonzero opacity rounds to transparent; zero resets it.
+  new_window_rule="create_space_$$"
+  new_window_app="$original_app"
+  new_window_before_ids="$before_ids"
+  app_pattern="$(printf '%s' "$original_app" | sed 's/[][\\.^$*+?(){}|]/\\&/g')"
+  rule_args=(--add --one-shot "label=$new_window_rule" \
+    "app=^${app_pattern}$" 'role=^AXWindow$' 'subrole=^AXStandardWindow$' \
+    'title!=^scratchpad:' opacity=0.0001)
+  [ "$mode" != current-window ] || rule_args+=("space=$origin_space")
+  if ! yabai -m rule "${rule_args[@]}"; then
+    # Cosmetic support must never block the app's native new-window action.
+    new_window_rule=""
+  fi
+
+  # Post to the captured application, bypassing the global skhd event tap.
+  # Re-emitting with skhd -k recursively triggers our own Cmd+n binding.
+  python3 - "$original_pid" <<'PY' || return 1
+import ctypes
+import sys
+
+cg = ctypes.CDLL('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
+cf = ctypes.CDLL('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation')
+cg.CGEventCreateKeyboardEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool]
+cg.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
+cg.CGEventSetFlags.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
+cg.CGEventSetFlags.restype = None
+cg.CGEventPostToPid.argtypes = [ctypes.c_int, ctypes.c_void_p]
+cg.CGEventPostToPid.restype = None
+cf.CFRelease.argtypes = [ctypes.c_void_p]
+cf.CFRelease.restype = None
+
+for pressed in (True, False):
+    event = cg.CGEventCreateKeyboardEvent(None, 0x2D, pressed)  # ANSI N
+    if not event:
+        sys.exit('create-space: could not create Command+n event')
+    cg.CGEventSetFlags(event, 1 << 20)  # Command only, even for Cmd+Option+n
+    cg.CGEventPostToPid(int(sys.argv[1]), event)
+    cf.CFRelease(event)
+PY
 
   # Cmd+n can switch spaces or create an unfocused window. A focus change alone
   # is not evidence of creation; only accept a new normal window from this app.
@@ -105,15 +173,25 @@ case "$mode" in
       exit 0
     fi
     if [ "$mode" = current-window ]; then
-      yabai -m window "$window_id" --space "$origin_space"
-      yabai -m space --focus "$origin_space"
+      if [ "$(printf '%s' "$window_json" | jq -r '.space // empty')" != "$origin_space" ]; then
+        yabai -m window "$window_id" --space "$origin_space"
+      fi
+      if [ "$(yabai -m query --spaces --space | jq -r '.index')" != "$origin_space" ]; then
+        yabai -m space --focus "$origin_space"
+      fi
       yabai -m window --focus "$window_id"
+      cleanup_new_window
+      new_window_rule=""
       exit 0
     fi
     ;;
 esac
 
-yabai -m display --focus "$display"
+# yabai returns an error for an already focused display. Only refocus if the
+# native new-window action (or another focus change) moved us elsewhere.
+if [ "$(yabai -m query --displays --display | jq -r '.index')" != "$display" ]; then
+  yabai -m display --focus "$display"
+fi
 yabai -m space --create
 
 new_space_json=""
@@ -147,6 +225,8 @@ yabai -m space --focus "$new_index"
 
 if [ "$move_focused_window" = true ]; then
   yabai -m window --focus "$window_id" >/dev/null 2>&1 || true
+  cleanup_new_window
+  new_window_rule=""
   [ -n "$window_app" ] && yabai -m space --label "$window_app" >/dev/null 2>&1 || true
   "$HOME/.config/yabai/close_empty_spaces.sh"
 fi

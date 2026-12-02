@@ -1,18 +1,18 @@
 {
-  "renderedSourceSha256": "028a78d6b243c76b270dfab51dbf53603ec3a6f6e2a73577209825ab14487d11",
+  "renderedSourceSha256": "f70a4434b64fcdea7358edad0cc15eca1bcebbc840149baeef4a5c30baa14a8c",
   "schemaVersion": 1,
   "shortcuts": [
     {
       "category": "Apps & Focus",
       "command": "~/bin/dotfiles-manager open",
-      "detail": "Toggle the unified settings, shortcuts, modules, dependencies, terminal, and agent workspace.",
+      "detail": "Toggle a floating Codex window in the dotfiles repository.",
       "displayKey": "fn ,",
       "owner": "dotfiles-manager",
       "rawKey": "fn - 0x2B",
       "sourceFile": "modules/dotfiles-manager/targets/skhdrc.tmpl",
       "sourceSection": "Focus open normal tmux windows by creation order",
       "stableId": "sha256:e8c1e498e54ed825ad385c60d45020e94c9172427c823e85eaf0fedc1b19f315",
-      "title": "Open dotfiles control panel"
+      "title": "Open dotfiles Codex"
     },
     {
       "category": "Apps & Focus",
@@ -208,6 +208,30 @@
     },
     {
       "category": "Apps & Focus",
+      "command": "~/.config/yabai/display-move prev space",
+      "detail": "Defined in App Focus.",
+      "displayKey": "⌃ ⌥ [",
+      "owner": "space-display",
+      "rawKey": "alt + ctrl - 0x21",
+      "sourceFile": "modules/space-display/targets/skhdrc.tmpl",
+      "sourceSection": "Move entire Space to previous/next display (Option+Control+[ / ])",
+      "stableId": "sha256:a1477657d410a881bd6fe7037a6f1b15ee0843aed673de4babf982b8ee336f83",
+      "title": "Move entire Space to previous/next display (Option+Control+[ / ])"
+    },
+    {
+      "category": "Apps & Focus",
+      "command": "~/.config/yabai/display-move next space",
+      "detail": "Defined in App Focus.",
+      "displayKey": "⌃ ⌥ ]",
+      "owner": "space-display",
+      "rawKey": "alt + ctrl - 0x1E",
+      "sourceFile": "modules/space-display/targets/skhdrc.tmpl",
+      "sourceSection": "Move entire Space to previous/next display (Option+Control+[ / ])",
+      "stableId": "sha256:9928903fafef75eb8b7141ccfcc314eeef2e331dc46f1c31693b05945258f288",
+      "title": "Move entire Space to previous/next display (Option+Control+[ / ])"
+    },
+    {
+      "category": "Apps & Focus",
       "command": "yabai -m space --balance",
       "detail": "Evenly rebalance the current BSP layout.",
       "displayKey": "⌃ ⌥ B",
@@ -328,15 +352,75 @@
     },
     {
       "category": "Apps & Focus",
-      "command": "~/.config/skhd/focus_app.sh \"Ghostty\"",
-      "detail": "Focus or cycle normal Ghostty windows; scratchpads stay excluded.",
+      "command": "~/.config/skhd/focus_app.sh \"@terminal\"",
+      "detail": "Focus or cycle windows for the configured terminal.",
       "displayKey": "⌥ `",
       "owner": "app-focus",
       "rawKey": "alt - 0x32",
       "sourceFile": "modules/app-focus/targets/skhd-apps.conf.tmpl",
       "sourceSection": "App Focus",
-      "stableId": "sha256:c2e8edfb37757c854e90a2a851db0271f2593c819e70c3720a2f7b6d70b36137",
-      "title": "Focus Ghostty"
+      "stableId": "sha256:faf5a62dedac2303d03f58e8b82206be1c163c56c9657098f5ddec694ae7624e",
+      "title": "Focus terminal"
+    },
+    {
+      "category": "Apps & Focus",
+      "command": "~/bin/hotkeys app-reset",
+      "detail": "Reset Backtick and slots 1–4 to terminal, browser, editor, Teams, and Slack.",
+      "displayKey": "⌥ ⇧ 0",
+      "owner": "app-focus",
+      "rawKey": "alt + shift - 0",
+      "sourceFile": "modules/app-focus/targets/skhd-apps.conf.tmpl",
+      "sourceSection": "App Focus",
+      "stableId": "sha256:292ff0e92a49dbf904571eadbed5410a86ce5197d2203d73fff9866c635a473d",
+      "title": "Restore default app shortcuts"
+    },
+    {
+      "category": "Apps & Focus",
+      "command": "~/bin/hotkeys app-assign 1",
+      "detail": "Save the focused window’s app to shortcut slot 1.",
+      "displayKey": "⌥ ⇧ 1",
+      "owner": "app-focus",
+      "rawKey": "alt + shift - 1",
+      "sourceFile": "modules/app-focus/targets/skhd-apps.conf.tmpl",
+      "sourceSection": "App Focus",
+      "stableId": "sha256:ec1f24f3198317f390bc8681206261ef5cf99d7f06609e87c197f933c69a66fa",
+      "title": "Assign app to Option+1"
+    },
+    {
+      "category": "Apps & Focus",
+      "command": "~/bin/hotkeys app-assign 2",
+      "detail": "Save the focused window’s app to shortcut slot 2.",
+      "displayKey": "⌥ ⇧ 2",
+      "owner": "app-focus",
+      "rawKey": "alt + shift - 2",
+      "sourceFile": "modules/app-focus/targets/skhd-apps.conf.tmpl",
+      "sourceSection": "App Focus",
+      "stableId": "sha256:bb5c215baf665ea65154c33e423e9df04a916ca5ac1a967d76c464c04ea93779",
+      "title": "Assign app to Option+2"
+    },
+    {
+      "category": "Apps & Focus",
+      "command": "~/bin/hotkeys app-assign 3",
+      "detail": "Save the focused window’s app to shortcut slot 3.",
+      "displayKey": "⌥ ⇧ 3",
+      "owner": "app-focus",
+      "rawKey": "alt + shift - 3",
+      "sourceFile": "modules/app-focus/targets/skhd-apps.conf.tmpl",
+      "sourceSection": "App Focus",
+      "stableId": "sha256:2d669aa8abfe36fa48826902533d3f0543ed80b6085a9cd4740af808f5667347",
+      "title": "Assign app to Option+3"
+    },
+    {
+      "category": "Apps & Focus",
+      "command": "~/bin/hotkeys app-assign 4",
+      "detail": "Save the focused window’s app to shortcut slot 4.",
+      "displayKey": "⌥ ⇧ 4",
+      "owner": "app-focus",
+      "rawKey": "alt + shift - 4",
+      "sourceFile": "modules/app-focus/targets/skhd-apps.conf.tmpl",
+      "sourceSection": "App Focus",
+      "stableId": "sha256:b170e74b721880776cd3a7e40be9d610e5819c0f90691fda87076b06111007f7",
+      "title": "Assign app to Option+4"
     },
     {
       "category": "Apps & Focus",
@@ -376,15 +460,15 @@
     },
     {
       "category": "Apps & Focus",
-      "command": "~/bin/hotkeys terminal new",
-      "detail": "Create a normal Ghostty window on the focused Space.",
+      "command": "~/bin/hotkeys app-assign backtick",
+      "detail": "Save the focused window’s app to the backtick shortcut.",
       "displayKey": "⌥ ⇧ `",
       "owner": "app-focus",
       "rawKey": "alt + shift - 0x32",
-      "sourceFile": "modules/app-focus/targets/skhd-modes.conf.tmpl",
-      "sourceSection": "Focus open normal tmux windows by creation order",
-      "stableId": "sha256:8f12663f2fb267c0c81856f05f47086ad5215c732737773b12a6116c866d7ecd",
-      "title": "Open a new terminal"
+      "sourceFile": "modules/app-focus/targets/skhd-apps.conf.tmpl",
+      "sourceSection": "App Focus",
+      "stableId": "sha256:2ba3400df0d0f93c4186db7d7491026d29a184d2dedae1f808bcac0ae835c618",
+      "title": "Assign app to Option+Backtick"
     },
     {
       "category": "Windows",
@@ -733,6 +817,18 @@
       "sourceSection": "Move window to new desktop",
       "stableId": "sha256:aebd1b3686b3156f8f2eadba76191243f56be4def05af633515c3dc577b6e3f8",
       "title": "Move window to a new Space"
+    },
+    {
+      "category": "Spaces & Displays",
+      "command": "~/.config/yabai/create-space current-window",
+      "detail": "Defined in App Focus.",
+      "displayKey": "⌘ N",
+      "owner": "space-display",
+      "rawKey": "cmd - n",
+      "sourceFile": "modules/space-display/targets/skhdrc.tmpl",
+      "sourceSection": "Keep native new windows on the space where Cmd+N was pressed",
+      "stableId": "sha256:01c66f1998c2504d99ba29a8be2de178b1e84d3c59501da11a9ab85e5b3c4621",
+      "title": "Keep native new windows on the space where Cmd+N was pressed"
     },
     {
       "category": "Spaces & Displays",

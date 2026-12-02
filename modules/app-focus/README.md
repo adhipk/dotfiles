@@ -11,19 +11,28 @@ Current shortcuts remain literal:
   `Alt+3` focuses Microsoft Teams, and `Alt+4` focuses Slack. Entering an app
   restores its most-recent window; repeating its shortcut chooses the
   least-recently-used eligible window and promotes it, so repeated presses
-  traverse windows by recency. Scratchpads remain excluded. Focus events caused
+  traverse windows by recency. Scratchpads and auxiliary windows such as the
+  Teams compact meeting dialog remain excluded. Focus events caused
   by the shortcut are suppressed briefly so the explicit promotion is not
   applied twice; manual focus still promotes a window normally.
+  Focus targets the window directly so yabai follows its current Space and
+  display without starting a separate Space transition first.
 - `Fn+1..9` focuses open normal tmux Ghostty windows in creation order.
   Scratchpads, detached persistent sessions, and non-tmux terminal windows do
   not consume a slot.
+- `Alt+Shift+Backtick` or `Alt+Shift+1..4` assigns the focused window's app to the matching `Alt+Backtick` or `Alt+1..4`
+  slot through `dotfiles-settings`. This persists in ChezMoi source, refreshes
+  the shortcut guide, and reloads skhd. It requires the settings module and
+  preserves app-level MRU cycling rather than pinning a single window.
 - `Fn+Tab` cycles forward through those same windows and wraps after the last.
 - `Alt+Backslash` toggles presentation mode. Repeating an app shortcut while
   that app is already focused stays on the current window instead of cycling.
 - `Alt+Shift+Backslash` toggles zen mode. The configured slots `3`, `4`, and
   `5` become no-ops, while terminal, browser, and editor focus remain active.
-- `Alt+Shift+Backtick` opens a normal terminal on the originating yabai space
-  and display, with the existing key-repeat guard.
+- `hotkeys terminal new` opens a normal terminal on the originating yabai
+  space and display, with the existing key-repeat guard. Backtick assignment
+  has its own setting, `hotkeys.backtick`, initially `@terminal`; reassigning
+  it does not change `terminal.app`.
 
 ## Boundary
 
@@ -69,3 +78,7 @@ modules/app-focus/tests/test_module.sh
 chezmoi -S "$PWD" cat ~/.skhdrc
 chezmoi -S "$PWD" cat ~/.yabairc
 ```
+
+`Option+Shift+0` restores all app shortcut defaults: Backtick → configured
+terminal, 1 → default browser, 2 → configured GUI editor, 3 → Microsoft Teams,
+and 4 → Slack. This reset persists and leaves editor/terminal preferences intact.

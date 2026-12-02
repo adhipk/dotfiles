@@ -1,8 +1,16 @@
-alt - 0x32 : ~/.config/skhd/focus_app.sh "{{ .preferences.terminalApp }}"  # alt + backtick
+alt - 0x32 : ~/.config/skhd/focus_app.sh "{{ .preferences.appSlots.backtick | default .preferences.terminalApp }}"  # alt + backtick
 alt - 1 : ~/bin/hotkeys app-focus 1 "{{ .preferences.appSlots.slot1 }}"
 alt - 2 : ~/bin/hotkeys app-focus 2 "{{ .preferences.appSlots.slot2 }}"
 alt - 3 : ~/bin/hotkeys app-focus 3 "{{ .preferences.appSlots.slot3 }}"
 alt - 4 : ~/bin/hotkeys app-focus 4 "{{ .preferences.appSlots.slot4 }}"
+
+# Save the focused app to a persistent app-focus slot.
+alt + shift - 0x32 : ~/bin/hotkeys app-assign backtick
+alt + shift - 1 : ~/bin/hotkeys app-assign 1
+alt + shift - 2 : ~/bin/hotkeys app-assign 2
+alt + shift - 3 : ~/bin/hotkeys app-assign 3
+alt + shift - 4 : ~/bin/hotkeys app-assign 4
+alt + shift - 0 : ~/bin/hotkeys app-reset
 
 # -- Focus open normal tmux windows by creation order --
 fn - 1 : ~/.config/skhd/focus-open-tmux-window.sh 1

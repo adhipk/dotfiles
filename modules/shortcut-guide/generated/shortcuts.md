@@ -4,14 +4,14 @@
 
 This catalog is derived from the desired skhd state rendered by `chezmoi -S ROOT cat "$HOME/.skhdrc"`. Shortcut definitions remain in their skhd source fragments and are not duplicated in module manifests.
 
-- Shortcuts: 70
-- Rendered source SHA-256: `028a78d6b243c76b270dfab51dbf53603ec3a6f6e2a73577209825ab14487d11`
+- Shortcuts: 78
+- Rendered source SHA-256: `f70a4434b64fcdea7358edad0cc15eca1bcebbc840149baeef4a5c30baa14a8c`
 
 ## Apps & Focus
 
 | Shortcut | Action | Details | Owner |
 | --- | --- | --- | --- |
-| fn , | Open dotfiles control panel | Toggle the unified settings, shortcuts, modules, dependencies, terminal, and agent workspace. | [dotfiles-manager](../../dotfiles-manager/README.md) |
+| fn , | Open dotfiles Codex | Toggle a floating Codex window in the dotfiles repository. | [dotfiles-manager](../../dotfiles-manager/README.md) |
 | fn 1 | Focus open tmux window 1 | Focus creation-order slot 1 among open normal tmux Ghostty windows. | [app-focus](../../app-focus/README.md) |
 | fn 2 | Focus open tmux window 2 | Focus creation-order slot 2 among open normal tmux Ghostty windows. | [app-focus](../../app-focus/README.md) |
 | fn 3 | Focus open tmux window 3 | Focus creation-order slot 3 among open normal tmux Ghostty windows. | [app-focus](../../app-focus/README.md) |
@@ -28,6 +28,8 @@ This catalog is derived from the desired skhd state rendered by `chezmoi -S ROOT
 | R⌘ R | Rename current tmux window | Defined in App Focus. Runs only in Ghostty; every other app receives the chord directly. | [terminal-window-types](../../terminal-window-types/README.md) |
 | R⌘ S | Open tmux session picker | Defined in App Focus. Runs only in Ghostty; every other app receives the chord directly. | [root](../../../home/dot_skhdrc.tmpl) |
 | R⌘ Space | Search tmux commands with Telescope | Defined in App Focus. Runs only in Ghostty; every other app receives the chord directly. | [root](../../../home/dot_skhdrc.tmpl) |
+| ⌃ ⌥ [ | Move entire Space to previous/next display (Option+Control+[ / ]) | Defined in App Focus. | [space-display](../../space-display/README.md) |
+| ⌃ ⌥ ] | Move entire Space to previous/next display (Option+Control+[ / ]) | Defined in App Focus. | [space-display](../../space-display/README.md) |
 | ⌃ ⌥ B | Balance windows | Evenly rebalance the current BSP layout. | [window-layout](../../window-layout/README.md) |
 | ⌃ ⌥ G | Toggle BSP / stack layout | Switch the current Space between tiled BSP and stacked layouts. | [window-layout](../../window-layout/README.md) |
 | ⌃ ⌥ O | Rotate layout | Rotate the current BSP tree by 90 degrees. | [window-layout](../../window-layout/README.md) |
@@ -38,11 +40,16 @@ This catalog is derived from the desired skhd state rendered by `chezmoi -S ROOT
 | ⌥ 3 | Focus Microsoft Teams | Focus or cycle Microsoft Teams windows. | [app-focus](../../app-focus/README.md) |
 | ⌥ 4 | Focus Slack | Focus or cycle Slack windows. | [app-focus](../../app-focus/README.md) |
 | ⌥ \\ | Toggle presentation mode | Switch the desktop between normal and presentation behavior. | [app-focus](../../app-focus/README.md) |
-| ⌥ ` | Focus Ghostty | Focus or cycle normal Ghostty windows; scratchpads stay excluded. | [app-focus](../../app-focus/README.md) |
+| ⌥ ` | Focus terminal | Focus or cycle windows for the configured terminal. | [app-focus](../../app-focus/README.md) |
+| ⌥ ⇧ 0 | Restore default app shortcuts | Reset Backtick and slots 1–4 to terminal, browser, editor, Teams, and Slack. | [app-focus](../../app-focus/README.md) |
+| ⌥ ⇧ 1 | Assign app to Option+1 | Save the focused window’s app to shortcut slot 1. | [app-focus](../../app-focus/README.md) |
+| ⌥ ⇧ 2 | Assign app to Option+2 | Save the focused window’s app to shortcut slot 2. | [app-focus](../../app-focus/README.md) |
+| ⌥ ⇧ 3 | Assign app to Option+3 | Save the focused window’s app to shortcut slot 3. | [app-focus](../../app-focus/README.md) |
+| ⌥ ⇧ 4 | Assign app to Option+4 | Save the focused window’s app to shortcut slot 4. | [app-focus](../../app-focus/README.md) |
 | ⌥ ⇧ [ | Move window to previous/next display (Option+Shift+[ / ]) | Defined in App Focus. | [space-display](../../space-display/README.md) |
 | ⌥ ⇧ \\ | Toggle zen mode | Temporarily disable distracting app-focus shortcuts. | [app-focus](../../app-focus/README.md) |
 | ⌥ ⇧ ] | Move window to previous/next display (Option+Shift+[ / ]) | Defined in App Focus. | [space-display](../../space-display/README.md) |
-| ⌥ ⇧ ` | Open a new terminal | Create a normal Ghostty window on the focused Space. | [app-focus](../../app-focus/README.md) |
+| ⌥ ⇧ ` | Assign app to Option+Backtick | Save the focused window’s app to the backtick shortcut. | [app-focus](../../app-focus/README.md) |
 
 ## Windows
 
@@ -82,6 +89,7 @@ This catalog is derived from the desired skhd state rendered by `chezmoi -S ROOT
 | Shortcut | Action | Details | Owner |
 | --- | --- | --- | --- |
 | ⌃ ⌥ N | Move window to a new Space | Create a Space, move the focused window there, and focus it. | [space-display](../../space-display/README.md) |
+| ⌘ N | Keep native new windows on the space where Cmd+N was pressed | Defined in App Focus. | [space-display](../../space-display/README.md) |
 | ⌥ K | Close empty Spaces | Remove empty Spaces while keeping at least one available. | [space-display](../../space-display/README.md) |
 | ⌥ N | Create a new Space | Create and focus a Space; move the focused non-scratchpad window when it is safe. | [space-display](../../space-display/README.md) |
 | ⌥ ⌘ N | Open window on a new Space | Run the app’s Command+N action, then move its new window to a new Space. | [space-display](../../space-display/README.md) |

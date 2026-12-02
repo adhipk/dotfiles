@@ -442,6 +442,45 @@ set_setting() {
     fi
 }
 
+reset_hotkeys() {
+    local apply="$1" entry data_file backup temp effective
+    local defaults='{"backtick":"@terminal","slot1":"@browser","slot2":"@editor","slot3":"Microsoft Teams","slot4":"Slack"}'
+    entry=$(entry_for_key hotkeys.backtick)
+    data_file=$(data_file_for "$entry")
+    acquire_lock_for "$data_file"
+    backup=$(mktemp "${TMPDIR:-/tmp}/dotfiles-hotkeys-backup.XXXXXX")
+    cp -p "$data_file" "$backup"
+    temp=$(mktemp "${data_file}.tmp.XXXXXX")
+    cp -p "$data_file" "$temp"
+    if ! DOTFILES_HOTKEY_DEFAULTS="$defaults" "$YQ_BIN" -i \
+        '.preferences.appSlots = ((.preferences.appSlots // {}) * (strenv(DOTFILES_HOTKEY_DEFAULTS) | from_json))' "$temp"; then
+        rm -f "$temp" "$backup"
+        die "could not restore default app shortcuts"
+    fi
+    mv -f "$temp" "$data_file"
+    if [[ "$apply" == true ]]; then
+        if ! effective=$("$CHEZMOI_BIN" -S "$ROOT" data --format json | "$JQ_BIN" -c '.preferences.appSlots'); then
+            mv -f "$backup" "$data_file"
+            die "could not verify effective app shortcut defaults; preferences were rolled back"
+        fi
+        if ! "$JQ_BIN" -en --argjson actual "$effective" --argjson defaults "$defaults" \
+            '$defaults | to_entries | all(.[]; $actual[.key] == .value)' >/dev/null; then
+            mv -f "$backup" "$data_file"
+            die "app shortcut defaults are masked by machine overrides in ~/.config/chezmoi"
+        fi
+        if ! apply_bridges "$entry"; then
+            mv -f "$backup" "$data_file"
+            apply_bridges "$entry" || die "chezmoi apply failed and target rollback also failed"
+            die "chezmoi apply failed; app shortcuts were rolled back"
+        fi
+        reload_service skhd
+        regenerate_artifact shortcuts
+    fi
+    rm -f "$backup"
+    release_lock
+    printf 'App shortcuts restored to defaults\n'
+}
+
 validate_registry() {
     local json="${1:-}" count duplicates entry key relative bridge
     local fragment fragment_count=0 module data_key
@@ -547,6 +586,7 @@ Usage:
   dotfiles-settings list [--json]
   dotfiles-settings get KEY [--json]
   dotfiles-settings set KEY VALUE [--json] [--no-apply] [--no-reload]
+  dotfiles-settings reset-hotkeys [--no-apply]
   dotfiles-settings validate [--json]
 EOF
 }
@@ -556,6 +596,12 @@ need "$JQ_BIN"
 [[ -f "$REGISTRY" ]] || die "missing settings registry: $REGISTRY"
 
 case "${1:-pick}" in
+    reset-hotkeys)
+        [[ $# -eq 1 || ( $# -eq 2 && "$2" == --no-apply ) ]] || die "reset-hotkeys accepts only --no-apply"
+        apply=true
+        [[ "${2:-}" != --no-apply ]] || apply=false
+        reset_hotkeys "$apply"
+        ;;
     list)
         shift
         [[ $# -le 1 && ( $# -eq 0 || "$1" == "--json" ) ]] || die "list accepts only --json"
