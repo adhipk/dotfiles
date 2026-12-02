@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Worker hash: {{ include "../modules/markdown-clipboard/src/main.swift" | sha256sum }}
+# HTML filter hash: {{ include "../modules/markdown-clipboard/src/raw-html.lua" | sha256sum }}
 # Controller hash: {{ include "../modules/markdown-clipboard/bin/markdown-clipboard" | sha256sum }}
 {{ if .modules.markdownClipboard.enabled -}}
 "$HOME/bin/markdown-clipboard" start

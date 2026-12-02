@@ -4,11 +4,12 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 xcrun swiftc "$root/src/main.swift" -o "$tmp/worker"
-"$tmp/worker" --self-test "$(command -v pandoc)"
 
 # Exercise launchd lifecycle in a temporary HOME with launchctl mocked.
 mkdir -p "$tmp/home/.config/markdown-clipboard" "$tmp/bin"
 cp "$root/src/main.swift" "$tmp/home/.config/markdown-clipboard/main.swift"
+cp "$root/src/raw-html.lua" "$tmp/home/.config/markdown-clipboard/raw-html.lua"
+HOME="$tmp/home" "$tmp/worker" --self-test "$(command -v pandoc)"
 cat > "$tmp/bin/launchctl" <<'MOCK'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$HOME/launchctl.calls"

@@ -12,7 +12,9 @@ func render(_ text: String, pandoc: String) -> String? {
     process.executableURL = URL(fileURLWithPath: pandoc)
     // Clipboard consumers need semantic code blocks, not Pandoc's highlighting
     // wrappers, token spans and per-line anchor links.
-    process.arguments = ["--sandbox", "--from=markdown-raw_html-raw_tex-native_divs-native_spans", "--to=html5", "--syntax-highlighting=none", "--wrap=none"]
+    let home = ProcessInfo.processInfo.environment["HOME"] ?? FileManager.default.homeDirectoryForCurrentUser.path
+    let filter = URL(fileURLWithPath: home).appendingPathComponent(".config/markdown-clipboard/raw-html.lua").path
+    process.arguments = ["--sandbox", "--from=gfm", "--lua-filter=\(filter)", "--to=html5", "--syntax-highlighting=none", "--wrap=none"]
     let input = Pipe(), output = Pipe()
     process.standardInput = input
     process.standardOutput = output
@@ -124,6 +126,17 @@ if args.contains("--self-test") {
         let count = board.changeCount
         assert(!enrich(board, pandoc: pandoc) && count == board.changeCount)
     }
+    let compactList = "  Evidence:\n  - First finding\n    continued on the next line.\n  - Second finding"
+    put(compactList)
+    assert(enrich(board, pandoc: pandoc))
+    let listHTML = board.string(forType: .html)!
+    assert(listHTML.contains("<p>Evidence:</p>") && listHTML.contains("<ul>"))
+    assert(listHTML.components(separatedBy: "<li>").count - 1 == 2)
+    assert(listHTML.contains("First finding") && listHTML.contains("continued on the next line."))
+    assert(board.string(forType: .string) == compactList)
+    let strikeHTML = render("~~removed~~", pandoc: pandoc)!
+    assert(strikeHTML.contains("<del>removed</del>"))
+    print("PASS: GFM lists without a preceding blank line, wrapped items and strikethrough")
     for extra in [NSPasteboard.PasteboardType.html, .rtf, .fileURL, .png, .init("org.nspasteboard.ConcealedType")] {
         put("**secret**", extra: extra)
         let count = board.changeCount
@@ -232,6 +245,8 @@ if args.contains("--self-test") {
     assert(!enrich(board, pandoc: pandoc))
     let html = render("**bold** <script>alert(1)</script>", pandoc: pandoc)!
     assert(html.contains("<strong>bold</strong>") && !html.contains("<script>"))
+    let rawBlockHTML = render("# Heading\n\n<script>\nalert(1)\n</script>", pandoc: pandoc)!
+    assert(!rawBlockHTML.contains("<script>") && rawBlockHTML.contains("&lt;script&gt;"))
     let mixed = "# Report\n\nBefore code.\n\n```bash\necho first\necho second\n```\n\nBetween blocks.\n\n```html\n<div>example & text</div>\n```\n\nAfter code."
     put(mixed)
     assert(enrich(board, pandoc: pandoc))
