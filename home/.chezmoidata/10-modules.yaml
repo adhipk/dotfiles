@@ -68,7 +68,7 @@ modules:
   macosDefaultApps:
     enabled: true
   qutebrowser:
-    enabled: true
+    enabled: false
   projects:
     enabled: false
   hyperspace:
