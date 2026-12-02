@@ -1,6 +1,12 @@
 # Agent Notes
 ## Primary Role
 Your job is to maintain my dotfile configurations, this includes keyboard shortcuts, display management, any utils or specific command bins, installed packages, etc. After implementing any feature, make sure that the setup and boootstrap processes reflect the changes.
+
+## Native 1.0 Development
+- The public product is a native wrapper for executable utilities, shortcut wiring, and existing services. Keep tool-specific behavior upstream; use launchd for persistent process ownership.
+- `make build-app` and `bootstrap.sh --app` build only the standalone development app. Ordinary bootstrap still installs the personal environment. Do not conflate these installation paths.
+- `NATIVE_APP.md` and `EXTENSION_AUTHORING.md` describe the implemented contract; the release and standard-library audits include proposed work that is not yet implemented.
+- Run `make release-check` for module/parent contracts, native tests, shortcut artifacts, app packaging, and a fresh-store bundle test. Local success does not establish clean-device desktop behavior, remote CI, notarization, or public release readiness.
 ## Canonical Task Tracking
 - The machine-wide `~/.agents/tasks/todo.txt`, `done.txt`, and `handoffs/` directory are the durable task source of truth for every repository. Use the managed `todo` command from any working directory for every read or mutation; it pins Tuxedo to that shared store. Persistent Tuxedo views and reads are lock-free, while short mutations are serialized. Never use raw redirects or a bare `tuxedo` command.
 - A dedicated agent launcher may intentionally export `AGENT_TODO_DIR` to a private absolute store. Inside that process, treat the scoped store as authoritative and never unset or bypass the override to reach the machine-wide queue. The dotfiles Hermes profile uses `~/.hermes/profiles/dotfiles/tasks`.
@@ -18,7 +24,7 @@ Your job is to maintain my dotfile configurations, this includes keyboard shortc
 - **Control** owns terminal-native behavior. `Ctrl+0/1/2/3` cycles typed tmux windows, `Ctrl+Shift+0/1/2/3` creates them, and `Ctrl-a` opens tmux's prefix namespace.
 - Tapping **Right Control** opens a transient Vim motion leader for the active text input outside Ghostty; in Ghostty it still emits `Ctrl-a` as the one-key tmux leader. Holding it remains a normal Control modifier everywhere, and Left Control is unchanged.
 - In Ghostty/tmux, `Shift+Enter` is explicitly forwarded to Codex for multiline input; broad tmux extended-key rewriting stays disabled to protect paste and terminal-protocol applications.
-- **Fn** owns transient window access: `Fn+Comma` opens the dotfiles control panel, `Fn+P` opens the session-manager scratchpad, `Fn+1..9` focuses open normal tmux Ghostty windows in creation order, and `Fn+Tab` cycles through them. `Fn+Shift+1/2/3/4` forwards the four native macOS save/copy full-screen/selection capture commands.
+- **Fn** owns transient window access: `Fn+Comma` opens floating Codex in the dotfiles repository, `Fn+P` opens the session-manager scratchpad, `Fn+1..9` focuses open normal tmux Ghostty windows in creation order, and `Fn+Tab` cycles through them. `Fn+Shift+1/2/3/4` forwards the four native macOS save/copy full-screen/selection capture commands.
 - **Shift** means a related variant such as reverse, move, resize, or create; it is not an independent layer.
 - **`Alt+/`** — non-activating shortcut guide sourced from the live `~/.skhdrc`; a bare key such as `K` finds every shortcut ending in that key. Its own controls use unbound Option chords (`Option+Up/Down` results, `Option+Left/Right` categories, `Option+F/P` text/key search, `Option+C` clear).
 - ProjectDeck and system-wide project contexts are disabled modules. The source CLI at `modules/projects/bin/projects` and manual `make build-projectdeck` target remain available; only the shortcut guide builds automatically on `make install`.
@@ -27,13 +33,14 @@ Your job is to maintain my dotfile configurations, this includes keyboard shortc
 - `alt + n` creates a new space and focuses it; when the current space has more than one non-scratchpad window, it moves the focused non-scratchpad window there.
 - `cmd + n` preserves the app action and places its new normal window on the space focused when pressed.
 - `alt + shift + [` / `]` moves windows through physical display order with wraparound.
+- `alt + ctrl + [` / `]` moves the entire focused Space through the same display order and follows it.
 - `cmd + alt + n` first runs the active app's normal `cmd + n`, then moves the new window to a newly created space.
 - `alt + backtick` focuses normal Ghostty windows; scratchpads are excluded from the app MRU list.
 - `alt + 1..4` focuses browser, editor, Teams, or Slack. Entering an app restores
   its most-recent window; repeating the shortcut selects and promotes the
   least-recently-used eligible window, with scratchpads excluded.
 - normal Ghostty windows are transparent and keep the tmux-colored JankyBorder; scratchpads are borderless, opaque black panels with balanced terminal padding, rounded corners, and a native shadow.
-- `fn + comma` opens the black dotfiles-manager scratchpad directly into a settings-first Textual control panel. Its dedicated tmux session keeps one thin role bar: `Ctrl+Backtick` opens its terminal, `Ctrl+1` opens the optional Hermes agent on demand, and `Ctrl+2` returns to Settings. Settings also browses the live shortcut catalog, modules, dependencies, and system plan.
+- `fn + comma` toggles a basic floating Ghostty window running Codex directly in `~/dotfiles`, without tmux. `dotfiles-manager ui` remains available for the optional settings panel.
 - The `projects` tmux scratchpad session uses a compact Spotlight-style top header; ordinary tmux clients retain the bottom workspace bar.
 - `fn + p` opens a separate black session-manager scratchpad. Its dedicated `session-manager` tmux session contains a compact project/agent/todo overview plus a terminal window; `a`/`t`/`s` search the full inventories, `x` closes one selected session, and `X` opens confirmed multi-session cleanup.
 - `fn + 1..9` focuses open normal tmux Ghostty windows in creation order; detached sessions, scratchpads, and non-tmux terminal windows do not consume a slot.
@@ -45,7 +52,7 @@ Your job is to maintain my dotfile configurations, this includes keyboard shortc
 - Broader tmux session/window/pane actions stay under `Ctrl-a` and `Ctrl-a Space`, not Hyper or a flat Command chord set.
 - Outside Ghostty, tap `Right Control`, then use `h/j/k/l` for characters/lines, `b/w/e` for words, `0/$` for line bounds, `g/G` for document bounds, or `{`/`}` for paragraphs. Supported Shift-modified motions extend the selection; `Escape`, an unrelated key, or inactivity exits the transient layer.
 - Tapping `Right Control` in Ghostty opens the same tmux prefix namespace as `Ctrl-a`; follow it with `s` for Sesh or `Space` for Telescope command search.
-- `alt + shift + backtick` creates a new terminal window on the focused space.
+- `alt + shift + backtick` assigns the focused app to `alt + backtick`; `alt + shift + 1..4` assigns the matching numbered app slot. Assignments persist through `dotfiles-settings`. Option+Shift+0 restores all five app shortcut defaults. Use `hotkeys terminal new` to create a normal terminal window.
 
 ## Dormant Projects CLI
 - `modules/projects/bin/projects pick` — ProjectDeck UI (macOS dialog fallback if not built)
@@ -56,7 +63,7 @@ Your job is to maintain my dotfile configurations, this includes keyboard shortc
 
 ## Terminal Defaults
 - `home/dot_config/skhd/executable_open_terminal_window.sh` defaults to Ghostty.
-- Ordinary new tmux sessions use the shared `terminal` `0`, `codex` `1`, `nvim` `2`, `tuxedo` `3` template. The stable `codex` type runs the configured assistant; plain `hermes` (default profile) is the checked-in default and `dotfiles-settings set assistant codex` switches without changing window metadata. The dotfiles control panel is separate: its own tmux template runs the `hermes-dotfiles` profile via `dotfiles-manager agent`. Sessions created with an explicit command, `hs-*` sessions, and sessions with `DOTFILES_TMUX_TEMPLATE=skip` are left alone.
+- Ordinary new tmux sessions use the shared `terminal` `0`, `codex` `1`, `nvim` `2`, `tuxedo` `3` template. The stable `codex` type runs the configured assistant; `codex` is the checked-in default. The Fn+Comma dotfiles window runs Codex directly outside tmux. Sessions created with an explicit command, `hs-*` sessions, and sessions with `DOTFILES_TMUX_TEMPLATE=skip` are left alone.
 - In tmux, `Ctrl+0/1/2/3` cycles windows by `terminal`/`codex`/`nvim`/`tuxedo` type; `Ctrl+Shift+0/1/2/3` creates that type in the current pane's directory and switches to it. `Ctrl+4..9` still selects a window by index.
 - `Ctrl-a s` and the shell/tmux session selectors use sesh's built-in picker rather than a hand-rolled `fzf` pipeline; its checked-in configuration is installed at `~/.config/sesh/sesh.toml`.
 - `Ctrl-a L` and the searchable `Sessions › Last` action use tmux's per-client history; closing a session keeps its clients inside tmux and moves them to a surviving session instead of detaching.
@@ -68,7 +75,7 @@ Your job is to maintain my dotfile configurations, this includes keyboard shortc
 ## Chezmoi
 - `.chezmoiroot` points to `home/`, the desired state for `$HOME`.
 - User preferences (terminal/GUI editor, coding assistant, alt-1..4 app slots, terminal app, theme) live under `preferences:` in `home/.chezmoidata/20-preferences.yaml` and are cataloged in `modules/settings/registry.yaml`. Extension modules contribute their own settings by shipping a `modules/<id>/settings.yaml` fragment (`kind: SettingsFragment`, same entry schema as the registry, gated on the module's `enabled` flag); `dotfiles-settings` merges fragments at runtime and `validate` checks them. Change any setting with `dotfiles-settings` (fzf picker, or `set KEY VALUE`), which atomically edits the data file, re-renders the affected bridges, reloads services, and rolls back on failure — do not hand-edit rendered targets. `SYSTEM_BEHAVIORS.md` documents every utility's system-mutating behaviors and configuration surface.
-- `install.sh` applies the source state with chezmoi, reloads a running tmux server, and signals every running Ghostty process to reload its configuration. The optional Hermes adapter owns only the `hermes-dotfiles` profile launcher; upstream Hermes owns its runtime, credentials, sessions, memories, and profile data under `~/.hermes`. The dotfiles Hermes process scopes `todo` to `~/.hermes/profiles/dotfiles/tasks`; it does not inherit the machine-wide agent queue.
+- `install.sh` applies the source state with chezmoi, reloads a running tmux server, and signals every running Ghostty process to reload its configuration. The disabled-by-default Hermes adapter owns only the `hermes-dotfiles` profile launcher; upstream Hermes owns its runtime, credentials, sessions, memories, and profile data under `~/.hermes`. The dotfiles Hermes process scopes `todo` to `~/.hermes/profiles/dotfiles/tasks`; it does not inherit the machine-wide agent queue.
 - `bootstrap.sh` installs the Brewfile (including Bun, Python, Codex, Tuxedo, Yazi, and JankyBorders), clones and pins declared utility projects under `~/projects`, provisions TPM plugins and the tmux action catalog consumed by Telescope, builds the shortcut guide, and starts yabai/skhd for a clean client. The managed `todo` wrapper initializes task files in whichever project directory invokes it.
 - Reusable utility implementations live in the pinned `kittentts-cli`, `tuxedo-project-todo`, `macos-default-apps`, `gh-create-repo`, and `unescape-cli` GitHub projects. Their modules own only manifests, catalog metadata, conditional `~/bin` links, and parent integration tests; upstream owns behavior, releases, and standalone lifecycle.
 - Disabling a utility module or uninstalling the dotfiles removes its ChezMoi-owned links and preserves its checkout under `~/projects`. Do not copy an upstream implementation back into this repository or run its standalone installer from the ChezMoi bootstrap.
