@@ -36,6 +36,12 @@ with tempfile.TemporaryDirectory(prefix='dotfiles fresh store ') as temp:
         assert (result.returncode==0)==ok,result.stderr
         return result.stdout
     assert json.loads(cli('list'))==[]
+    literal = "a 'quote' $(literal) {home} | spaces"
+    cli('connect','test.pipeline','/usr/bin/printf','%s',literal,'::','/bin/cat')
+    assert cli('run','test.pipeline','run') == literal
+    cli('remove','test.pipeline')
+    cli('try','test.failure','/usr/bin/false','::','/usr/bin/true',ok=False)
+    assert int(cli('try','test.large','/usr/bin/seq','1','80000','::','/usr/bin/wc','-l')) == 80000
     installed=json.loads(cli('install',CATALOG/'example.hello.dotutility'))
     assert installed['enabled'] is False
     cli('run','example.hello','hello',ok=False)

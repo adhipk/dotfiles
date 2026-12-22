@@ -6,7 +6,7 @@ public final class UtilityServices {
     public typealias Runner = ([String], ExecutionContext) async throws -> ExecutionResult
     private let agents: URL
     private let runner: Runner
-    private let supervisor: URL
+    let supervisor: URL
     public init(agents: URL? = nil, supervisor: URL? = nil, runner: Runner? = nil) {
         self.agents = agents ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents")
         self.supervisor = supervisor ?? URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.resolvingSymlinksInPath().deletingLastPathComponent().appendingPathComponent("dotfiles-service-runner")

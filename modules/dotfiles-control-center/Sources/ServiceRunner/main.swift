@@ -3,6 +3,10 @@ import Darwin
 import ExtensionKit
 
 let args = Array(CommandLine.arguments.dropFirst())
+if args == ["--workflow"] {
+    do { exit(try runWorkflow()) }
+    catch { fputs("Workflow: \(error.localizedDescription)\n", stderr); exit(1) }
+}
 guard args.count >= 4, args[0] == "--logs", args[2] == "--", args[1].hasPrefix("/"), args[3].hasPrefix("/") else {
     fputs("Usage: dotfiles-service-runner --logs ABSOLUTE_DIRECTORY -- ABSOLUTE_EXECUTABLE [ARGUMENTS]\n", stderr)
     exit(64)

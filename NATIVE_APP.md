@@ -178,6 +178,8 @@ Choose **Connect commands** in Utilities. Choose scripts from your bin directory
 enter executable paths, add literal arguments, and pipe stdout into the next
 step's stdin. **Run once** executes the commands immediately using a temporary
 workflow. **Save workflow** makes the action available in the launcher.
+New workflows package a copy of the native runner with a JSON list of literal
+argument arrays. Recreate older workflows to switch them to native execution.
 
 The bundled CLI uses the same registry and accepts shell-quoted arguments:
 
