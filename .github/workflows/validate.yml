@@ -11,7 +11,7 @@ concurrency:
 jobs:
   native:
     name: Native app and extension contracts
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +32,7 @@ jobs:
             dist/build.json
   legacy-contracts:
     name: Existing integration contracts
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
