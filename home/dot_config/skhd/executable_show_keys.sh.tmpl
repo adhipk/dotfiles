@@ -1,3 +1,7 @@
 {{- if .modules.shortcutGuide.enabled -}}
+#!/usr/bin/env bash
+if [[ -z "${DOTFILES_DIR:-}" ]]; then
+    export DOTFILES_DIR='{{ .chezmoi.sourceDir | dir | replace "'" "'\\''" }}'
+fi
 {{ includeTemplate "../modules/shortcut-guide/bin/show_keys.sh" . }}
 {{- end -}}

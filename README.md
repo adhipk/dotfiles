@@ -2,7 +2,28 @@
 
 Personal macOS setup managed with [chezmoi](https://www.chezmoi.io/).
 
-The public 1.0 effort now includes a standalone native macOS utility wrapper.
+## Personal 1.0 goal
+
+The goal is to reproduce my everyday setup on a fresh Mac from this checkout.
+Use [Setup](#setup) for the personal environment. Before calling it portable,
+verify these steps on a clean account and record the macOS version and CPU.
+
+- Start with a clean home directory and no GitHub SSH key. Verify the five
+  public utilities install at their pinned revisions over HTTPS.
+- Run `./bootstrap.sh`, complete the prompted macOS approvals, and check which
+  window actions require the additional yabai scripting addition setup.
+- Log out and back in. Check Ghostty, the tmux session template, Neovim,
+  app switching, window movement, and scratchpads.
+- Reapply with `./install.sh`. Check that local secrets and existing sessions
+  survive and that services and shortcuts still work.
+
+The [qutebrowser integration](modules/qutebrowser/README.md) and private
+Raycast extension are optional. Existing installations are preserved.
+
+## Optional distribution paths
+
+Public packaging, signing, and notarization belong to the separate native app
+release process. They do not gate personal setup.
 Build the development prerelease with `make build-app` or `./bootstrap.sh --app`.
 It manages executable utility packages, settings, shortcuts, and launchd services
 without applying this personal setup. See [Native app](NATIVE_APP.md),
@@ -50,7 +71,9 @@ nvim/                                 # Neovim configuration linked into ~/.conf
 
 ## Setup
 
-On this checkout:
+Keep the checkout in a permanent directory such as `~/dotfiles`. Several
+installed commands and Neovim reference the source. Review the
+[portability audit](PORTABILITY_AUDIT.md) and run from the checkout
 
 ```bash
 ./bootstrap.sh
@@ -165,7 +188,10 @@ not run the utility installers or create a second installed copy. Disabling a
 module or removing the whole dotfiles application unlinks the managed commands
 while preserving the useful project checkouts.
 
-The Lucide Excalidraw Raycast project is expected at:
+The private Lucide Excalidraw Raycast extension is skipped on a new Mac.
+With GitHub SSH access, opt in using `DOTFILES_PRIVATE_PROJECTS=1 ./install.sh`
+after bootstrap. Existing checkouts continue to receive updates, commit pins
+and build steps automatically at the following location.
 
 ```text
 ~/.local/share/raycast-extensions/raycast-lucide-excalidraw

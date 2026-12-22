@@ -27,8 +27,9 @@ Commands:
   `snapshot` refuses replacement unless their installed versions can be
   captured. This prevents a partial snapshot from erasing known versions.
   Local Git plugin entries preserve the declared commit as `resolvedVersion`
-  and capture the checkout's current HEAD and absolute local path as
-  `installedVersion` and `installedPath`. Working-tree modifications are
+  and capture the checkout's current HEAD and home-relative path as
+  `installedVersion` and `installedPath`. Status resolves paths on the current
+  machine and never borrows the previous machine's command locations. Working-tree modifications are
   intentionally transient check results rather than lock data.
 - `dotfiles-deps pins check [--manager chezmoi|tpm] [--json]` verifies the
   immutable Git revisions declared in `home/.chezmoidata.toml`. It ignores

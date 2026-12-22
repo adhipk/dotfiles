@@ -26,6 +26,7 @@ def suites():
             result.append((f"{data['id']}/{Path(relative).name}",['bash',str(path)]))
     result.append(('native/swift-tests',['swift','test','--package-path',str(ROOT/'modules/dotfiles-control-center')]))
     result.append(('consumer/lifecycle-contracts',['python3',str(ROOT/'tests/test_consumer_lifecycle.py')]))
+    result.append(('parent/portability',['python3',str(ROOT/'tests/test_portability.py')]))
     result.append(('consumer/profile-contracts',['python3',str(ROOT/'tests/test_consumer_setup.py')]))
     result.append(('release/pandoc-artifact-bundle',['python3',str(ROOT/'tests/test_pandoc_artifact_bundle.py')]))
     result.append(('release/pandoc-build-closure',['python3',str(ROOT/'tests/test_pandoc_build_closure.py')]))

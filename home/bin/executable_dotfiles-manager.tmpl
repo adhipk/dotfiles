@@ -1,3 +1,7 @@
 {{- if .modules.dotfilesManager.enabled -}}
+#!/usr/bin/env bash
+if [[ -z "${DOTFILES_MANAGER_ROOT:-}" ]]; then
+    export DOTFILES_MANAGER_ROOT='{{ .chezmoi.sourceDir | dir | replace "'" "'\\''" }}'
+fi
 {{ includeTemplate "../modules/dotfiles-manager/bin/dotfiles-manager" . }}
 {{- end -}}

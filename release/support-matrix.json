@@ -56,7 +56,6 @@
     "markdown-clipboard",
     "module-lifecycle",
     "notifications",
-    "qutebrowser",
     "scratchpads",
     "settings",
     "shortcut-guide",
@@ -70,6 +69,7 @@
     "window-layout"
   ],
   "excludedModules": {
+    "qutebrowser": "Optional browser configuration disabled by default and installed separately.",
     "hermes-agent": "Disabled in checked-in desktop defaults; dormant optional integration, outside consumer desktop profile.",
     "hyperspace": "Disabled in checked-in desktop defaults; dormant optional integration, outside consumer desktop profile.",
     "projects": "Disabled in checked-in desktop defaults; dormant optional integration, outside consumer desktop profile."

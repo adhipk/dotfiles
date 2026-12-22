@@ -1,3 +1,7 @@
 {{- if .modules.spaceDisplay.enabled -}}
+#!/bin/zsh
+if [[ -z "${DOTFILES_DIR:-}" ]]; then
+    export DOTFILES_DIR='{{ .chezmoi.sourceDir | dir | replace "'" "'\\''" }}'
+fi
 {{ includeTemplate "../modules/space-display/bin/reset-yabai" . }}
 {{- end -}}

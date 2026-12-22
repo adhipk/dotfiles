@@ -25,6 +25,8 @@ class ConsumerTests(unittest.TestCase):
 
     def test_default_scope_and_opt_in(self):
         plan = consumer.plan()
+        self.assertNotIn('cask "qutebrowser"', plan['brewfile'])
+        self.assertNotIn('qutebrowser', plan['capabilities'])
         self.assertNotIn('cask "slack"', plan['brewfile'])
         self.assertNotIn('cask "microsoft-teams"', plan['brewfile'])
         self.assertNotIn('cask "codex"', plan['brewfile'])
@@ -48,7 +50,7 @@ class ConsumerTests(unittest.TestCase):
             self.assertNotIn('Microsoft Teams', (source/'home/.chezmoidata/20-preferences.yaml').read_text())
             self.assertFalse((source/'.git').exists())
             self.assertIn("codex) printf '\\n' ;;", (source/'modules/terminal-window-types/bin/tmux-session-template').read_text())
-            self.assertIn('$HOME/.local/share/dotfiles-consumer/source', (source/'modules/dotfiles-manager/bin/dotfiles-manager').read_text())
+            self.assertIn('.chezmoi.sourceDir', (source/'home/bin/executable_dotfiles-manager.tmpl').read_text())
             consumer.write_state(source, 'failed', 'test failure')
             self.assertIn('test failure', (source/'consumer-state.json').read_text())
             with self.assertRaises(ValueError): consumer.materialize(source, consumer.plan())
@@ -76,7 +78,9 @@ class ConsumerTests(unittest.TestCase):
         self.assertIn('Missing executable: yazi',report['failures'])
         self.assertIn('Failed required service probe: yabai',report['failures'])
         self.assertIn('Accessibility',report['pendingAcceptance'])
-        self.assertEqual(len(report['modules']),24)
+        self.assertEqual(len(report['modules']),23)
+        self.assertNotIn('qutebrowser', report['modules'])
+        self.assertNotIn('Qutebrowser', report['applications'])
         self.assertIn('nvim',report['dependencies'])
         self.assertIn('sesh',report['dependencies'])
         self.assertIn('Ghostty',report['applications'])

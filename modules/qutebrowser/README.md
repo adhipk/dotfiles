@@ -1,5 +1,9 @@
 # qutebrowser
 
+Optional. Install the browser with `brew install --cask qutebrowser` and use
+`dotfiles-module enable qutebrowser` to manage its configuration. Disabling
+the module leaves the application installed.
+
 This module keeps qutebrowser's default Vim-style bindings and adds the
 familiar macOS Chrome layer on top. Browser-level Command shortcuts are active
 in normal and insert modes; command/prompt editing and passthrough mode keep

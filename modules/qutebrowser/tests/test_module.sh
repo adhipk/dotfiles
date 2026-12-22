@@ -43,10 +43,15 @@ assert_contains "$CONFIG" 'bind_browser("<Meta-Shift-t>", "undo")' "Cmd+Shift+T 
 assert_contains "$CONFIG" 'bind_browser("<Meta-Alt-Right>", "tab-next")' "Chrome tab cycling is present"
 assert_contains "$CONFIG" 'config.bind(",td", "tab-clone")' "keyboard-first tab duplication is present"
 assert_contains "$CONFIG" 'config.bind(",er", "greasemonkey-reload")' "userscript reload is present"
-assert_contains "$DOTFILES_DIR/Brewfile" 'cask "qutebrowser"' "bootstrap installs qutebrowser"
+if grep -Fq 'cask "qutebrowser"' "$DOTFILES_DIR/Brewfile"; then
+    fail "qutebrowser is optional" "no default cask" "found cask"
+else
+    pass "qutebrowser is optional"
+fi
 
 if chezmoi -S "$DOTFILES_DIR" -D "$TEMP_HOME" \
     --persistent-state "$TEMP_HOME/state.db" \
+    --override-data '{"modules":{"qutebrowser":{"enabled":true}}}' \
     apply --exclude=scripts,externals --force >/dev/null 2>&1; then
     pass "ChezMoi renders the enabled module into a cold home"
 else

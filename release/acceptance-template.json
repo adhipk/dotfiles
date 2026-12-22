@@ -197,10 +197,6 @@
           "status": "pending",
           "evidence": ""
         },
-        "qutebrowser": {
-          "status": "pending",
-          "evidence": ""
-        },
         "scratchpads": {
           "status": "pending",
           "evidence": ""
@@ -415,10 +411,6 @@
           "evidence": ""
         },
         "notifications": {
-          "status": "pending",
-          "evidence": ""
-        },
-        "qutebrowser": {
           "status": "pending",
           "evidence": ""
         },

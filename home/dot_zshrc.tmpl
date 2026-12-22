@@ -7,10 +7,21 @@
 # man-me: description=Run Yazi and cd the parent shell to Yazi's final directory.
 # man-me: tags=yazi shell terminal cd file-manager
 typeset -U path fpath
+if ! command -v brew >/dev/null 2>&1; then
+    for prefix in /opt/homebrew /usr/local; do
+        if [[ -x "$prefix/bin/brew" ]]; then
+            path=("$prefix/bin" "$prefix/sbin" $path)
+            break
+        fi
+    done
+    unset prefix
+fi
 path=("$HOME/.local/bin" "/opt/homebrew/opt/openjdk/bin" $path)
 export PATH
 export EDITOR={{ .preferences.terminalEditor }}
-export MANPAGER="sh -c 'col -bx | bat --paging=always -l man -p'"
+if command -v bat >/dev/null 2>&1; then
+    export MANPAGER="sh -c 'col -bx | bat --paging=always -l man -p'"
+fi
 
 # Keep secrets and machine-specific env out of the repo.
 [ -f "$HOME/.zshrc.secrets" ] && source "$HOME/.zshrc.secrets"

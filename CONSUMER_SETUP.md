@@ -2,9 +2,9 @@
 
 The standalone `Dotfiles.app` includes the native host, CLI, service supervisor,
 and Markdown Clipboard with Pandoc 3.12.1. Other catalog utilities connect to
-the desktop and terminal tools installed by the consumer profile. All desktop
-and terminal capabilities remain in scope for 1.0; the app alone does not install
-the entire environment.
+the desktop and terminal tools installed by the consumer profile. The app alone
+does not install the entire environment. For the personal 1.0 portability goal,
+see the [personal setup checklist](README.md#personal-10-goal).
 
 From a downloaded source checkout on macOS, first review the installation plan:
 

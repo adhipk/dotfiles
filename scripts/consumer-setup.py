@@ -40,7 +40,7 @@ def plan(agents=False, work_apps=False):
             'capabilities':['app focus','windows and spaces','scratchpads','tmux and sessions',
                             'terminal window types','Yazi','shortcut guide','settings control panel',
                             'notifications','explicit timer','Markdown clipboard','tasks',
-                            'text to speech','unescape','GitHub repository creation','default apps','qutebrowser'],
+                            'text to speech','unescape','GitHub repository creation','default apps'],
             'formulaTrust':['asmvik/formulae/yabai','asmvik/formulae/skhd','felixkratz/formulae/borders'],
             'permissions':['Accessibility: yabai, skhd, Ghostty',
                            'Karabiner: DriverKit extension and Input Monitoring',
@@ -82,10 +82,6 @@ def materialize(destination, selection):
         window_manifest = destination/'modules/terminal-window-types/module.yaml'
         window_manifest.write_text(window_manifest.read_text().replace('    - codex\n', ''))
     (destination / 'consumer-profile.json').write_text(json.dumps(selection, indent=2)+'\n')
-    manager = destination/'modules/dotfiles-manager/bin/dotfiles-manager'
-    manager.write_text(manager.read_text().replace('${DOTFILES_MANAGER_ROOT:-$HOME/dotfiles}', '${DOTFILES_MANAGER_ROOT:-$HOME/.local/share/dotfiles-consumer/source}'))
-    manager_ui = destination/'modules/dotfiles-manager/bin/dotfiles-manager-ui'
-    manager_ui.write_text(manager_ui.read_text().replace('str(Path.home() / "dotfiles")', 'str(Path.home() / ".local/share/dotfiles-consumer/source")'))
     return destination
 
 def write_state(destination, phase, error=None):
@@ -123,7 +119,9 @@ def doctor(source=None, activation_probe=False):
         modules[manifest.parent.name] = {'requiredExecutables':tools,'requiredLibraries':required_libraries,'acceptance':'Desktop behavior not verified'}
     tool_path = os.pathsep.join([str(Path.home()/'bin'), '/opt/homebrew/bin','/usr/local/bin',os.environ.get('PATH','')])
     app_names = {'Ghostty':'Ghostty.app','Chrome':'Google Chrome.app','Karabiner':'Karabiner-Elements.app',
-                 'Qutebrowser':'qutebrowser.app','Raycast':'Raycast.app','VSCodium':'VSCodium.app'}
+                 'Raycast':'Raycast.app','VSCodium':'VSCodium.app'}
+    if enabled.get('qutebrowser') == 'true':
+        app_names['Qutebrowser'] = 'qutebrowser.app'
     selected = json.loads((source/'consumer-profile.json').read_text()) if (source/'consumer-profile.json').exists() else {}
     if selected.get('agents'):
         commands.add('codex'); app_names['Codex'] = 'Codex.app'

@@ -395,6 +395,16 @@ def load_chezmoi_data(root: Path, source: str) -> dict[str, Any]:
             fail(f"multiple git pins target the same checkout: {path}")
         pin_ids.add(identifier)
         pin_paths.add(path)
+
+    # Match the external and build templates. Existing private checkouts stay managed.
+    if os.environ.get("DOTFILES_PRIVATE_PROJECTS") != "1":
+        projects = data.get("externalProjects", [])
+        skipped = {item["path"] for item in projects
+                   if item.get("private") and not (Path.home() / item["path"] / ".git").exists()}
+        if skipped:
+            data["skippedPrivateIds"] = {pin["id"] for pin in pins if pin["path"] in skipped}
+            data["externalProjects"] = [item for item in projects if item["path"] not in skipped]
+            data["gitPins"] = [pin for pin in pins if pin["path"] not in skipped]
     return data
 
 
@@ -702,7 +712,7 @@ def build_inventory(root: Path, use_lock: bool = True) -> tuple[list[dict[str, A
     if use_lock:
         locked = load_lock(root)["dependencies"]
         declaration_ids = {record["id"] for record in records}
-        lock_ids = set(locked)
+        lock_ids = set(locked) - data.get("skippedPrivateIds", set())
         lock_drift = {
             "missingIds": sorted(declaration_ids - lock_ids),
             "staleIds": sorted(lock_ids - declaration_ids),
@@ -715,7 +725,6 @@ def build_inventory(root: Path, use_lock: bool = True) -> tuple[list[dict[str, A
             locked_resolution = snapshot.get("resolvedVersion")
             declared_resolution = record["resolvedVersion"]
             record["installedVersion"] = installed
-            record["installedPath"] = record["installedPath"] or snapshot.get("installedPath")
             record["lockedVersion"] = locked_resolution
             record["resolvedVersion"] = declared_resolution or locked_resolution
             if record["manager"] in {"homebrew", "chezmoi", "tpm", "vscodium"}:
@@ -986,6 +995,8 @@ def snapshot(root: Path) -> dict[str, Any]:
             installed = extension_versions.get(record["name"])
         elif record["manager"] == "module" and record["kind"] == "library":
             installed = resolved
+        if installed_path and Path(installed_path).is_relative_to(home):
+            installed_path = "~/" + str(Path(installed_path).relative_to(home))
         dependencies[record["id"]] = {
             "installedVersion": installed,
             "installedPath": installed_path,

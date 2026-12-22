@@ -50,9 +50,9 @@ without executing the utility. It does not establish publisher identity.
 arguments. It does not install dependencies or verify every transitive dependency,
 macOS permission, or external configuration. The consumer desktop profile installs the existing desktop/terminal configuration
 and pinned upstream utilities over HTTPS, with agents and work apps opt-in.
-See [CONSUMER_SETUP.md](CONSUMER_SETUP.md). All 24 enabled desktop/terminal modules
-and all ten included packages remain required for public 1.0 acceptance. The
-three already disabled dormant integrations remain outside the consumer profile.
+See [CONSUMER_SETUP.md](CONSUMER_SETUP.md). The default profile currently enables
+23 modules. Public release checks cover those modules and the ten included
+packages. The qutebrowser integration is optional.
 The native app by itself does not replace the desktop configuration.
 
 ## Settings, shortcuts, and services
