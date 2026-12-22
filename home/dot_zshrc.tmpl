@@ -76,6 +76,15 @@ alias python=python3
 export BUN_INSTALL="$HOME/.bun"
 path=("$BUN_INSTALL/bin" $path)
 alias ports='sudo lsof -i -n -P | grep LISTEN'
+function fzo() {
+	local -a files
+	local file
+	while IFS= read -r -d '' file; do
+		files+=("$file")
+	done < <(fzf --multi --print0)
+	(( ${#files} )) && open -- "${files[@]}"
+}
+
 function y() {
 	local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
 	command yazi "$@" --cwd-file="$tmp"
