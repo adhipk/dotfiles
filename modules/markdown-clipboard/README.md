@@ -2,7 +2,9 @@
 
 A Swift launch agent watches new clipboard copies every 200 ms. Plain-text-only
 copies with headings, bold, inline/fenced code, lists, links, quotes or table
-separators receive an HTML representation from Pandoc. The original Markdown
+separators receive an HTML representation from Pandoc using GitHub Flavored
+Markdown (GFM). Lists can follow a paragraph without a blank line, including
+indented copies with wrapped list items. The original Markdown
 remains the plain-text representation. Plain-text copies carrying Chromium/editor
 metadata also qualify, including VSCodium copies with a null language mode.
 VS Code Markdown-mode copies also qualify: their highlighted source HTML is
@@ -28,7 +30,8 @@ Bootstrap installs Pandoc from the Brewfile. Chezmoi's after-apply hook compiles
 with Apple Command Line Tools and installs the per-user LaunchAgent. Setup and
 teardown hooks provide the same lifecycle through the module manager. No clipboard
 history or content is logged or saved. Conversion runs locally, with raw HTML
-parsing disabled and Pandoc's sandbox enabled; newer copies supersede work in flight.
+rendered as literal text by a Lua filter and Pandoc's sandbox enabled; newer
+copies supersede work in flight.
 The pasteboard has no atomic compare-and-swap, so a tiny read/write race remains.
 
 Run `bash modules/markdown-clipboard/tests/test_service.sh` to test on a private

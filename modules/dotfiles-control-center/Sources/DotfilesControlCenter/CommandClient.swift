@@ -32,6 +32,16 @@ struct FoundationProcessRunner: CommandRunning {
             let stderrHandle = try FileHandle(forWritingTo: stderrURL)
             let process = Process()
             process.executableURL = executableURL
+            // Finder launches may omit Homebrew and the managed desktop commands.
+            var environment = ProcessInfo.processInfo.environment
+            let inheritedPaths = (environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
+                .split(separator: ":").map(String.init)
+            var paths = [NSHomeDirectory() + "/bin", "/opt/homebrew/bin", "/usr/local/bin"]
+            for path in inheritedPaths where !paths.contains(path) {
+                paths.append(path)
+            }
+            environment["PATH"] = paths.joined(separator: ":")
+            process.environment = environment
             process.arguments = arguments
             process.currentDirectoryURL = currentDirectoryURL
             process.standardOutput = stdoutHandle

@@ -169,6 +169,63 @@ RUNTIME_ENV=(
   APP_FOCUS_TEST_FOCUS_LOG="$TEMP_DIR/focus.log"
 )
 
+mkdir -p "$TEMP_DIR/runtime-home/bin"
+cat >"$TEMP_DIR/runtime-home/bin/dotfiles-settings" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >>"$APP_FOCUS_TEST_SETTINGS_LOG"
+exit "${APP_FOCUS_TEST_SETTINGS_STATUS:-0}"
+EOF
+cat >"$FAKE_BIN/yabai" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "${APP_FOCUS_TEST_WINDOW_JSON:-null}"
+EOF
+chmod +x "$TEMP_DIR/runtime-home/bin/dotfiles-settings" "$FAKE_BIN/yabai"
+ASSIGN_ENV=(
+  "${RUNTIME_ENV[@]}"
+  PATH="$FAKE_BIN:$PATH"
+  APP_FOCUS_TEST_SETTINGS_LOG="$TEMP_DIR/settings.log"
+  'APP_FOCUS_TEST_WINDOW_JSON={"app":"Microsoft Teams"}'
+)
+if env "${ASSIGN_ENV[@]}" "$MODULE_DIR/bin/hotkeys" app-assign 3 \
+  && [[ "$(cat "$TEMP_DIR/settings.log")" == $'set\nhotkeys.slot3\nMicrosoft Teams' ]] \
+  && grep -Fq 'Option+3 assigned to Microsoft Teams' "$TEMP_DIR/notifications.log"; then
+  pass "assignment saves the focused app including spaces and notifies after success"
+else
+  fail "assignment saves the focused app including spaces and notifies after success" "saved Teams in slot 3" "assignment failed"
+fi
+: >"$TEMP_DIR/settings.log"
+if env "${ASSIGN_ENV[@]}" "$MODULE_DIR/bin/hotkeys" app-assign backtick \
+  && [[ "$(cat "$TEMP_DIR/settings.log")" == $'set\nhotkeys.backtick\nMicrosoft Teams' ]]; then
+  pass "backtick assignment uses its own setting without changing the terminal default"
+else
+  fail "backtick assignment uses its own setting without changing the terminal default" "saved hotkeys.backtick" "assignment failed"
+fi
+: >"$TEMP_DIR/settings.log"
+if env "${ASSIGN_ENV[@]}" "$MODULE_DIR/bin/hotkeys" app-assign 9 >/dev/null 2>&1 \
+  || env "${ASSIGN_ENV[@]}" APP_FOCUS_TEST_WINDOW_JSON=null \
+    "$MODULE_DIR/bin/hotkeys" app-assign 1 >/dev/null 2>&1 \
+  || [[ -s "$TEMP_DIR/settings.log" ]]; then
+  fail "invalid slots and missing windows cannot write settings" "failure without a write" "unexpected success or write"
+else
+  pass "invalid slots and missing windows cannot write settings"
+fi
+: >"$TEMP_DIR/notifications.log"
+: >"$TEMP_DIR/settings.log"
+if env "${ASSIGN_ENV[@]}" "$MODULE_DIR/bin/hotkeys" app-reset \
+  && [[ "$(cat "$TEMP_DIR/settings.log")" == reset-hotkeys ]]; then
+  pass "reset delegates all app shortcuts to the settings transaction"
+else
+  fail "reset delegates all app shortcuts to the settings transaction" "reset-hotkeys invocation" "reset failed"
+fi
+: >"$TEMP_DIR/notifications.log"
+if env "${ASSIGN_ENV[@]}" APP_FOCUS_TEST_SETTINGS_STATUS=1 \
+  "$MODULE_DIR/bin/hotkeys" app-assign 2 >/dev/null 2>&1 \
+  || grep -Fq 'assigned to' "$TEMP_DIR/notifications.log"; then
+  fail "failed saves do not announce successful assignment" "failure without success notice" "unexpected success"
+else
+  pass "failed saves do not announce successful assignment"
+fi
+
 if env "${RUNTIME_ENV[@]}" "$MODULE_DIR/bin/hotkeys" zen status | grep -Fxq off; then
   pass "zen mode defaults off"
 else
@@ -230,14 +287,15 @@ case "$*" in
 [
   {"id":100,"app":"Ghostty","space":1,"display":1,"is-minimized":false,"is-hidden":false,"scratchpad":""},
   {"id":200,"app":"Ghostty","space":1,"display":1,"is-minimized":false,"is-hidden":false,"scratchpad":"terminal"},
-  {"id":300,"app":"Ghostty","space":1,"display":1,"is-minimized":false,"is-hidden":false,"scratchpad":null},
-  {"id":400,"app":"Ghostty","space":1,"display":1,"is-minimized":false,"is-hidden":false,"scratchpad":""}
+  {"id":300,"app":"Ghostty","space":5,"display":2,"is-minimized":false,"is-hidden":false,"scratchpad":null},
+  {"id":400,"app":"Ghostty","space":1,"display":1,"is-minimized":false,"is-hidden":false,"scratchpad":""},
+  {"id":524,"app":"Ghostty","title":"Meeting compact view","subrole":"AXSystemDialog","space":5,"display":1,"is-minimized":false,"is-hidden":false,"scratchpad":"","is-sticky":true}
 ]
 JSON
     ;;
   '-m query --windows --window')
-    printf '{"id":%s,"app":"Ghostty","space":1,"display":1,"is-minimized":false,"is-hidden":false,"scratchpad":""}\n' \
-      "${APP_FOCUS_TEST_FOCUSED_ID:-100}"
+    printf '{"id":%s,"app":"Ghostty","subrole":"%s","space":1,"display":1,"is-minimized":false,"is-hidden":false,"scratchpad":""}\n' \
+      "${APP_FOCUS_TEST_FOCUSED_ID:-100}" "${APP_FOCUS_TEST_SUBROLE:-AXStandardWindow}"
     ;;
   '-m query --spaces --space') printf '%s\n' '{"index":1}' ;;
   '-m query --displays --display') printf '%s\n' '{"index":1}' ;;
@@ -245,7 +303,7 @@ JSON
 esac
 EOF
 chmod +x "$FAKE_BIN/yabai"
-printf '200\n100\n999\n' >"$MRU_STATE/Ghostty.ids"
+printf '200\n100\n524\n999\n' >"$MRU_STATE/Ghostty.ids"
 
 MRU_ENV=(
   HOME="$MRU_HOME"
@@ -258,9 +316,9 @@ MRU_ENV=(
 
 MRU_OUTPUT=$(env "${MRU_ENV[@]}" bash -c 'source "$1"; app_mru_list Ghostty' _ "$MODULE_DIR/bin/app-mru.sh")
 if [[ "$MRU_OUTPUT" == $'100\n300\n400' ]]; then
-  pass "MRU state prunes scratchpads and stale window IDs"
+  pass "MRU state prunes scratchpads, auxiliary dialogs, and stale window IDs"
 else
-  fail "MRU state prunes scratchpads and stale window IDs" $'100\n300\n400' "$MRU_OUTPUT"
+  fail "MRU state prunes scratchpads, auxiliary dialogs, and stale window IDs" $'100\n300\n400' "$MRU_OUTPUT"
 fi
 
 : >"$MRU_LOG"
@@ -313,6 +371,31 @@ else
   fail "repeated app switching advances through LRU order" \
     $'focus window 100 and order 100\n300\n400' \
     "$(cat "$MRU_LOG"; printf 'order: '; tr '\n' ' ' <"$MRU_STATE/Ghostty.ids")"
+fi
+
+: >"$MRU_LOG"
+env "${MRU_ENV[@]}" bash -c 'source "$1"; app_mru_focus_window 300' _ "$MODULE_DIR/bin/app-mru.sh"
+if [[ "$(cat "$MRU_LOG")" == '-m window --focus 300' ]]; then
+  pass "cross-Space app focus targets the window without a competing Space or display transition"
+else
+  fail "cross-Space app focus targets the window without a competing Space or display transition" \
+    '-m window --focus 300' "$(cat "$MRU_LOG")"
+fi
+
+if env "${MRU_ENV[@]}" APP_FOCUS_TEST_FOCUSED_ID=524 APP_FOCUS_TEST_SUBROLE=AXSystemDialog \
+  bash -c 'source "$1"; app_mru_focused_is_eligible_for_app Ghostty' _ "$MODULE_DIR/bin/app-mru.sh"; then
+  fail "focused compact dialog is excluded from app cycling" "ineligible dialog" "eligible"
+else
+  pass "focused compact dialog is excluded from app cycling"
+fi
+
+env "${MRU_ENV[@]}" APP_FOCUS_TEST_FOCUSED_ID=524 APP_FOCUS_TEST_SUBROLE=AXSystemDialog \
+  APP_MRU_SUPPRESS_FOCUS_FILE="$MRU_STATE/absent-marker" \
+  bash -c 'source "$1"; app_mru_update_from_focus' _ "$MODULE_DIR/bin/app-mru.sh"
+if [[ "$(<"$MRU_STATE/Ghostty.ids")" == $'100\n300\n400' ]]; then
+  pass "compact dialog focus events cannot pollute app recency"
+else
+  fail "compact dialog focus events cannot pollute app recency" "100, 300, 400" "$(cat "$MRU_STATE/Ghostty.ids")"
 fi
 
 TMUX_WINDOW_LOG="$TEMP_DIR/tmux-window-yabai.log"
@@ -378,17 +461,21 @@ assert_executable "$DESTINATION/.config/skhd/app-mru.sh" "enabled profile instal
 assert_executable "$DESTINATION/.config/skhd/focus-open-tmux-window.sh" "enabled profile installs open tmux window focus helper"
 assert_file "$DESTINATION/.config/app-focus/config.toml" "enabled profile installs TOML config"
 assert_file "$DESTINATION/.config/app-focus/config.sh" "enabled profile installs config adapter"
-assert_contains "$DESTINATION/.skhdrc" 'alt - 0x32 : ~/.config/skhd/focus_app.sh "Ghostty"' "enabled profile preserves Alt+Backtick"
+assert_contains "$DESTINATION/.skhdrc" 'alt - 0x32 : ~/.config/skhd/focus_app.sh "@terminal"' "enabled profile preserves Alt+Backtick terminal default"
 assert_contains "$DESTINATION/.skhdrc" 'alt - 1 : ~/bin/hotkeys app-focus 1 "@browser"' "enabled profile preserves browser slot"
 assert_contains "$DESTINATION/.skhdrc" 'alt - 2 : ~/bin/hotkeys app-focus 2 "@editor"' "enabled profile preserves editor slot"
 assert_contains "$DESTINATION/.skhdrc" 'alt - 3 : ~/bin/hotkeys app-focus 3 "Microsoft Teams"' "enabled profile preserves Teams slot"
 assert_contains "$DESTINATION/.skhdrc" 'alt - 4 : ~/bin/hotkeys app-focus 4 "Slack"' "enabled profile preserves Slack slot"
+for slot in 1 2 3 4; do
+  assert_contains "$DESTINATION/.skhdrc" "alt + shift - $slot : ~/bin/hotkeys app-assign $slot" "enabled profile installs persistent assignment for slot $slot"
+done
 assert_contains "$DESTINATION/.skhdrc" 'fn - 1 : ~/.config/skhd/focus-open-tmux-window.sh 1' "enabled profile maps Fn+1 to the first open tmux window"
 assert_contains "$DESTINATION/.skhdrc" 'fn - 9 : ~/.config/skhd/focus-open-tmux-window.sh 9' "enabled profile maps Fn+9 to the ninth open tmux window"
 assert_contains "$DESTINATION/.skhdrc" 'fn - tab : ~/.config/skhd/focus-open-tmux-window.sh cycle' "enabled profile maps Fn+Tab to tmux window cycling"
 assert_contains "$DESTINATION/.skhdrc" 'alt - 0x2A : ~/bin/hotkeys presentation toggle' "enabled profile preserves presentation toggle"
 assert_contains "$DESTINATION/.skhdrc" 'alt + shift - 0x2A : ~/bin/hotkeys zen toggle' "enabled profile preserves zen toggle"
-assert_contains "$DESTINATION/.skhdrc" 'alt + shift - 0x32 : ~/bin/hotkeys terminal new' "enabled profile preserves terminal launch"
+assert_contains "$DESTINATION/.skhdrc" 'alt + shift - 0x32 : ~/bin/hotkeys app-assign backtick' "enabled profile assigns backtick with Option+Shift"
+assert_contains "$DESTINATION/.skhdrc" 'alt + shift - 0 : ~/bin/hotkeys app-reset' "enabled profile resets app shortcuts with Option+Shift+0"
 assert_contains "$DESTINATION/.yabairc" 'signal --add label=app_mru_update' "enabled profile registers MRU tracking"
 
 if render_profile '{"modules":{"appFocus":{"enabled":false}}}'; then
@@ -404,6 +491,8 @@ assert_absent "$DESTINATION/.config/skhd/focus-open-tmux-window.sh" "disabled pr
 assert_absent "$DESTINATION/.config/app-focus/config.toml" "disabled profile removes TOML config"
 assert_absent "$DESTINATION/.config/app-focus/config.sh" "disabled profile removes config adapter"
 assert_not_contains "$DESTINATION/.skhdrc" 'hotkeys app-focus' "disabled profile removes app bindings"
+assert_not_contains "$DESTINATION/.skhdrc" 'hotkeys app-assign' "disabled profile removes assignment bindings"
+assert_not_contains "$DESTINATION/.skhdrc" 'hotkeys app-reset' "disabled profile removes reset binding"
 assert_not_contains "$DESTINATION/.skhdrc" 'hotkeys presentation' "disabled profile removes presentation binding"
 assert_not_contains "$DESTINATION/.skhdrc" 'hotkeys zen' "disabled profile removes zen binding"
 assert_not_contains "$DESTINATION/.skhdrc" 'hotkeys terminal new' "disabled profile removes module terminal binding"

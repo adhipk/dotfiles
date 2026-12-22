@@ -24,9 +24,11 @@ Repo: `/Users/adhipkashyap/dotfiles` (chezmoi source, `.chezmoiroot=home`). `hom
 Source: `modules/app-focus/bin/hotkeys` → installed `~/bin/hotkeys`
 
 Invoked by:
+- skhd Option+Shift+0 → `hotkeys app-reset` → `dotfiles-settings reset-hotkeys`: restores Backtick and slots 1–4 together with rollback on apply failure, reloads skhd, and regenerates the shortcut catalog.
 - skhd `alt-1..4` → `hotkeys app-focus SLOT "<app>"` (apps from chezmoi `.preferences.appSlots.slot1..4`)
+- skhd `alt-shift-1..4` → `hotkeys app-assign SLOT`: reads the focused window's app from yabai, saves it with `dotfiles-settings`, re-renders skhd, reloads it, and regenerates the shortcut catalog. Assignments persist in ChezMoi source and replace any `@browser`/`@editor` token.
 - skhd `alt-\` → `hotkeys presentation toggle`; `alt+shift-\` → `hotkeys zen toggle`
-- skhd `alt+shift-`` → `hotkeys terminal new`
+- skhd Option+Shift+Backtick → `hotkeys app-assign backtick`, saved as `hotkeys.backtick` independently of `terminal.app`
 - `focus_app.sh` calls `~/bin/hotkeys terminal new` when the target app equals the configured terminal
 - CLI: `app-focus SLOT APP`, `presentation toggle`, `zen on|off|toggle|status`, `terminal new`
 
@@ -199,12 +201,13 @@ Configuration inputs:
 Source: `modules/space-display/bin/create-space` → installed `~/.config/yabai/create-space`
 
 Invoked by:
-- skhd `alt-n` → `create-space auto`; `ctrl+alt-n` → `create-space move-window`; `cmd+alt-n` → `create-space new-window`
+- skhd `alt-n` → `create-space auto`; `ctrl+alt-n` → `create-space move-window`; `cmd+alt-n` → `create-space new-window`; `cmd-n` → `create-space current-window`
 
 System behaviors:
 - `yabai -m space --create`; identifies the new space by UUID diff (polls up to 1 s).
-- `new-window` mode: **injects a synthetic keystroke** `skhd -k "cmd - n"` to open the focused app's default new window, then identifies an unseen normal window from the original app (up to 3 s plus query time); focus changes alone do not qualify. Space creation occurs on the original display.
+- `new-window` mode: sends Command+n directly to the captured app PID with CoreGraphics through Python ctypes, bypassing skhd's global binding, then identifies an unseen normal window from the original app (up to 3 s plus query time); focus changes alone do not qualify. Space creation occurs on the original display.
 - `current-window` mode (Cmd+n) uses the same native action/new-window detection and moves the new window to the originally focused space. No new window means no move or space creation.
+- Both native-window modes arm a temporary one-shot rule for the app's next normal, non-scratchpad window with opacity `0.0001` (effectively transparent). Cmd+n also sets the rule's destination space before creation. After placement/focus, opacity `0.0` restores yabai's normal opacity management. Exit/signal cleanup removes unused rules and reveals new hidden windows on errors or timeouts; existing windows are excluded by the pre-shortcut ID snapshot. Rejected rules fall back to normal open-and-move behavior. No global opacity setting is changed.
 - Moves the focused non-scratchpad window to the new space (`yabai -m window <id> --space`), focuses display/space/window, labels the space with the moved window's app name (`yabai -m space --label "$app"`).
 - Runs `~/.config/yabai/close_empty_spaces.sh` afterwards when a window was moved (destroys empty spaces).
 
@@ -492,7 +495,7 @@ Source: `modules/terminal-window-types/bin/tmux-session-template` (bash, ~620 li
 Invoked by:
 - CLI: `auto SESSION`, `ensure SESSION [DIRECTORY]`, `cycle SESSION TYPE [WINDOW]`, `new SESSION TYPE [PANE]`, `duplicate SESSION [PANE]`.
 - tmux hook (modules/terminal-window-types/targets/tmux.conf.tmpl): `set-hook -g after-new-session[50] 'run-shell "$HOME/bin/tmux-session-template auto #{q:session_name}"'` — every new session is auto-templated.
-- tmux bindings: `prefix c` → `new … terminal`; `S-F4` (Ghostty Rcmd+d via skhd) → `duplicate`; `C-0/C-1/C-2/C-3` → `cycle terminal/codex/nvim/tuxedo` (C-1/C-2 conditional on control-panel surface); `C-S-0..3` → `new` of each type; `` C-` `` → cycle terminal (surface-conditional).
+- tmux bindings: `prefix c` → `new … terminal`; `S-F4` (Ghostty Rcmd+d via skhd) → `duplicate`; `C-0/C-1/C-2/C-3` → `cycle terminal/codex/nvim/tuxedo`; `C-S-0..3` → `new` of each type; `` C-` `` → cycle terminal.
 - skhd: `rcmd - d` re-emits `f16` in Ghostty (duplicate window path).
 - Called programmatically by `tmux-yazi-open` (`new SESSION nvim PANE`).
 
@@ -719,37 +722,64 @@ Configuration inputs:
 - Hardcoded worth exposing: confirmation phrases; lock timeout 10000ms; preserved prefixes (`projects`, source repo, state home); `~/bin/agent-timer` path.
 
 ## dotfiles-manager
-Source: `modules/dotfiles-manager/bin/dotfiles-manager` (bash, 357 lines), rendered via `home/bin/executable_dotfiles-manager.tmpl` (gated on `modules.dotfilesManager.enabled`).
-Invoked by: user CLI / skhd hotkey (`open`); `dotfiles-manager-ui` (`tmux select agent`); tmux windows it creates re-invoke it (`ui`, `agent`).
+Source: `modules/dotfiles-manager/bin/dotfiles-manager` (bash), rendered via `home/bin/executable_dotfiles-manager.tmpl` (gated on `modules.dotfilesManager.enabled`).
+Invoked by: user CLI / skhd hotkey (`open`); Ghostty starts `agent` directly.
 System behaviors:
-- **tmux session management**: creates/curates a dedicated tmux session (default `dotfiles-manager`) with `settings` (runs `dotfiles-manager ui`), `terminal`, and optional `agent` windows; sets many session/window options (status bar styling, `@dotfiles_manager_role` markers); `switch-client`/`attach`.
-- **Hermes profile mutation** (`configure`/`agent`): symlinks the managed skin `~/.config/dotfiles-manager/hermes-skin.yaml` into `~/.hermes/profiles/<profile>/skins/<skin>.yaml` (refuses to replace unmanaged non-symlink files); runs `hermes -p <profile> config get/set display.skin`; `exec hermes -p <profile> [--tui|args]` (spawns the Hermes agent — which itself may do anything).
-- `open`: delegates to `~/bin/scratchpads open command <label> codex $root "<manager> tmux attach"` (yabai scratchpad window spawn via Ghostty).
-- `theme edit`: creates `~/.config/dotfiles-manager/theme.tcss` (copied from theme.example.tcss if present) and `exec`s `$VISUAL`/`$EDITOR`/nvim on it.
-- `rules`: prints (does not run) yabai rule add/remove commands for the scratchpad.
-- No chezmoi, no Homebrew, no sudo, no git, no direct network.
+- `open`: delegates to `~/bin/scratchpads open command <label> codex $root "<manager> agent"` for a floating Ghostty window. Reopening toggles the same running process.
+- `agent`: changes to the repository and execs Codex directly. If Codex is absent from PATH, loads `~/.nvm/nvm.sh` first. No tmux session is created or attached.
+- `ui`: explicitly launches the optional Textual settings panel.
+- `theme edit`: creates the preserved theme override and opens it in `$VISUAL`/`$EDITOR`/nvim.
+- `rules`: prints the yabai rule commands for the scratchpad.
 Configuration inputs:
-- Env: `DOTFILES_MANAGER_{PROFILE,ROOT,TMUX_SESSION,PREFS_LIB,SKIN_NAME,SKIN_SOURCE,SCRATCHPAD_LABEL,HERMES_BIN,SCRATCHPADS_BIN,COMMAND,UI_BIN,THEME,THEME_EXAMPLE,PROFILE_HOME}`, `VISUAL`/`EDITOR`, `TMUX`.
-- Files: `~/.local/lib/dotfiles/prefs.sh` (reads `dotfiles_pref hermes_skin`), `~/.config/dotfiles-manager/hermes-skin.yaml`, `theme.tcss`/`theme.example.tcss`.
-- Hardcoded worth exposing: defaults `profile=dotfiles`, `root=$HOME/dotfiles`, session name, scratchpad label `dotfiles_manager`, Catppuccin status-bar colors, scratchpad grid `10:10:1:1:8:8`.
+- Env: `DOTFILES_MANAGER_{ROOT,SCRATCHPAD_LABEL,SCRATCHPADS_BIN,COMMAND,UI_BIN,THEME,THEME_EXAMPLE}`, `VISUAL`/`EDITOR`.
+- Default root: `~/dotfiles`; scratchpad label: `dotfiles_manager`; grid: `10:10:1:1:8:8`.
 
 ## dotfiles-manager-ui
 Source: `modules/dotfiles-manager/bin/dotfiles-manager-ui` (Python/Textual, 862 lines; shebang `#!/usr/bin/env -S uv run --script` with PEP 723 inline metadata: `textual==8.2.8`, python>=3.11, uv `exclude-newer` 2026-07-01), rendered via `home/bin/executable_dotfiles-manager-ui.tmpl`; a companion uv lock is rendered from `home/bin/dotfiles-manager-ui.lock.tmpl` ← `modules/dotfiles-manager/bin/dotfiles-manager-ui.lock`.
-Invoked by: `dotfiles-manager ui` (inside the manager tmux session); direct CLI; `--self-test` for CI.
+Invoked by: `dotfiles-manager ui` (explicit optional panel); direct CLI; `--self-test` for CI.
 System behaviors:
 - **uv script bootstrap**: first run may hit the network to resolve/download textual + deps into uv's cache (lockfile pins versions).
-- Spawns subprocesses of the other utilities: `dotfiles-settings list/set --json` (with `DOTFILES_DIR` injected, cwd=$root), `dotfiles-module status --json`, `dotfiles-deps status --json`, `dotfiles-uninstall plan --json`, and `dotfiles-manager tmux select agent` (on the `a` binding). All mutation flows go through `dotfiles-settings set`, which does chezmoi apply + service reloads (see above).
+- Spawns subprocesses of the other utilities: `dotfiles-settings list/set --json` (with `DOTFILES_DIR` injected, cwd=$root), `dotfiles-module status --json`, `dotfiles-deps status --json`, `dotfiles-uninstall plan --json`. All mutation flows go through `dotfiles-settings set`, which does chezmoi apply + service reloads (see above).
 - Reads `modules/shortcut-guide/generated/shortcuts.json` for the Shortcuts view.
 - No direct file writes, sudo, git, or Homebrew.
 Configuration inputs:
-- Env: `DOTFILES_MANAGER_SETTINGS_BIN` (default `~/bin/dotfiles-settings`), `DOTFILES_MANAGER_ROOT` (default `~/dotfiles`), `DOTFILES_MANAGER_MODULE_BIN`, `DOTFILES_MANAGER_DEPS_BIN`, `DOTFILES_MANAGER_UNINSTALL_BIN`, `DOTFILES_MANAGER_SHORTCUTS`, `DOTFILES_MANAGER_THEME` (`~/.config/dotfiles-manager/theme.tcss` CSS override), `DOTFILES_MANAGER_COMMAND`.
+- Env: `DOTFILES_MANAGER_SETTINGS_BIN` (default `~/bin/dotfiles-settings`), `DOTFILES_MANAGER_ROOT` (default `~/dotfiles`), `DOTFILES_MANAGER_MODULE_BIN`, `DOTFILES_MANAGER_DEPS_BIN`, `DOTFILES_MANAGER_UNINSTALL_BIN`, `DOTFILES_MANAGER_SHORTCUTS`, `DOTFILES_MANAGER_THEME` (`~/.config/dotfiles-manager/theme.tcss` CSS override).
 - Hardcoded worth exposing: embedded Catppuccin CSS; responsive breakpoints (100/68 cols); notify timeout 8s; textual pin `8.2.8`.
 
-## dotfiles-control-center
+## Dotfiles native utility host
+Source: `modules/dotfiles-control-center/Sources/ExtensionKit`, `Sources/UtilityCLI`,
+and the SwiftUI Utilities view. Build: `scripts/build-app.py`, also exposed as
+`make build-app` and `bootstrap.sh --app`.
+
+- Stores imported executable packages, registry/settings/shortcuts, and utility
+  data under `~/Library/Application Support/Dotfiles/Utilities`; registry writes
+  are locked and atomic. Newly imported utilities are disabled. Removal keeps
+  the utility data directory.
+- Runs declared executable paths or resolved external tools with literal argv,
+  optional stdin, controlled environment, timeout, cancellation, and output limits.
+  Utility processes run with the user's permissions; packages are trusted code.
+- Registers enabled noninteractive action shortcuts with macOS while the app runs.
+  It does not rewrite or migrate the existing skhd configuration.
+- Writes deterministic owned `dev.dotfiles.utility.<hash>.plist` LaunchAgents;
+  explicit start/restart uses `launchctl bootstrap`, stop uses `bootout`. Services
+  run at login and can continue after the app quits. Disable/removal stops them.
+  A bundled launchd-owned supervisor retries crashes up to three times with
+  2/4/8-second backoff and retains 1 MiB active plus 1 MiB backup per channel.
+  App/CLI lifecycle mutations and action execution share a lease and durable
+  recovery journal; interrupted updates restore prior settings and services.
+- Uses `SMAppService.mainApp` only when the user changes Open at login.
+- Builds/codesigns a generated `.app` and ZIP without applying personal config.
+  Developer ID signing and notarization are explicit release operations.
+
+See [NATIVE_APP.md](NATIVE_APP.md) for paths, update/rollback boundaries, prerequisites,
+and uninstall instructions; [EXTENSION_AUTHORING.md](EXTENSION_AUTHORING.md) defines
+the environment and extension hooks. Third-party commands retain their own effects.
+
+## dotfiles-control-center source launcher
 Source: `modules/dotfiles-control-center/bin/dotfiles-control-center` (bash launcher, 20 lines) fronting a Swift package in the same module; rendered via `home/bin/executable_dotfiles-control-center.tmpl` (gated on `modules.dotfilesControlCenter.enabled`, exports `DOTFILES_DIR`).
 Invoked by: user CLI / hotkeys.
 System behaviors:
-- `exec /usr/bin/env swift run --package-path $MODULE_DIR --configuration release dotfiles-control-center "$@"` — **compiles the Swift package on first run/after changes** (SwiftPM writes build artifacts under `<module>/.build`; may resolve/fetch SwiftPM dependencies over the network if Package.swift declares any) and then runs the TUI binary.
+- `exec /usr/bin/env swift run --package-path $MODULE_DIR --configuration release dotfiles-control-center "$@"` — **compiles the Swift package on first run/after changes** (SwiftPM writes build artifacts under `<module>/.build`; may resolve/fetch SwiftPM dependencies over the network if Package.swift declares any) and then runs the native app.
 - Exports `DOTFILES_CONTROL_CENTER_CWD` (caller's cwd) to the Swift process. Behaviors of the compiled app itself are out of scope of this launcher (separate Swift source audit).
 Configuration inputs:
 - Env: `DOTFILES_DIR` (module dir resolution), `DOTFILES_CONTROL_CENTER_CWD` (set by launcher).

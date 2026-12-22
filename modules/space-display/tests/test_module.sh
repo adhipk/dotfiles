@@ -64,6 +64,10 @@ cat >"$FAKE_BIN/yabai" <<'EOF'
 #!/usr/bin/env bash
 if [[ "$*" == '-m query --windows --window' ]]; then
   printf '%s\n' "{\"id\":42,\"display\":${TEST_DISPLAY:-1}}"
+elif [[ "$*" == '-m query --spaces --space' ]]; then
+  printf '%s\n' "{\"index\":4,\"uuid\":\"moving-space\",\"display\":${TEST_DISPLAY:-1}}"
+elif [[ "$*" == '-m query --spaces' ]]; then
+  printf '%s\n' '[{"index":9,"uuid":"other-space"},{"index":7,"uuid":"moving-space"}]'
 elif [[ "$*" == '-m query --displays' ]]; then
   default_displays='[{"index":1,"frame":{"x":0,"y":0}},{"index":2,"frame":{"x":-1920,"y":0}}]'
   printf '%s\n' "${TEST_DISPLAYS:-$default_displays}"
@@ -100,10 +104,41 @@ PATH="$FAKE_BIN:$PATH" SPACE_DISPLAY_LOG="$TEMP_DIR/display.log" \
   TEST_DISPLAYS='[{"index":1,"frame":{"x":0,"y":0}}]' "$MODULE_DIR/bin/display-move" next
 assert_not_contains "$TEMP_DIR/display.log" '--display' "single-display movement is a no-op"
 
+# Whole-Space movement follows the stable UUID after index changes.
+for spec in '2 prev 3' '3 next 2' '1 next 3' '1 prev 2'; do
+  read -r current direction expected <<<"$spec"
+  : >"$TEMP_DIR/display.log"
+  PATH="$FAKE_BIN:$PATH" SPACE_DISPLAY_LOG="$TEMP_DIR/display.log" TEST_DISPLAY="$current" \
+    TEST_DISPLAYS='[{"index":3,"frame":{"x":1920,"y":0}},{"index":1,"frame":{"x":0,"y":0}},{"index":2,"frame":{"x":-1920,"y":0}}]' \
+    "$MODULE_DIR/bin/display-move" "$direction" space
+  if [[ "$(cat "$TEMP_DIR/display.log")" == "$(printf '%s\n' "-m space 4 --display $expected" '-m space --focus 7')" ]]; then
+    pass "whole Space moves and follows its new index: $spec"
+  else
+    fail "whole Space moves and follows its new index: $spec" "space move then focus 7" "$(cat "$TEMP_DIR/display.log")"
+  fi
+done
+: >"$TEMP_DIR/display.log"
+PATH="$FAKE_BIN:$PATH" SPACE_DISPLAY_LOG="$TEMP_DIR/display.log" \
+  TEST_DISPLAYS='[{"index":1,"frame":{"x":0,"y":0}}]' "$MODULE_DIR/bin/display-move" next space
+if [[ ! -s "$TEMP_DIR/display.log" ]]; then pass "single-display Space movement is a no-op"; else fail "single-display Space movement is a no-op" "no mutations" "$(cat "$TEMP_DIR/display.log")"; fi
+assert_contains "$MODULE_DIR/targets/skhdrc.tmpl" 'alt + ctrl - 0x21 : ~/.config/yabai/display-move prev space' "Option Control left bracket moves the Space left"
+assert_contains "$MODULE_DIR/targets/skhdrc.tmpl" 'alt + ctrl - 0x1E : ~/.config/yabai/display-move next space' "Option Control right bracket moves the Space right"
+
 # Space creation identifies the new UUID/index rather than assuming index order.
 cat >"$FAKE_BIN/yabai" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
+  '-m display --focus 1')
+    printf '%s\n' "$*" >>"$SPACE_DISPLAY_LOG"
+    echo 'cannot focus an already focused display.' >&2
+    exit 1 ;;
+  '-m query --windows --window') printf '%s\n' '{"id":42,"app":"Ghostty","scratchpad":""}' ;;
+  '-m query --windows --space')
+    if [[ "${TEST_HAS_SIBLING:-0}" == 1 ]]; then
+      printf '%s\n' '[{"id":42},{"id":43}]'
+    else
+      printf '%s\n' '[{"id":42}]'
+    fi ;;
   '-m query --displays --display') printf '%s\n' '{"index":1}' ;;
   '-m query --spaces')
     if [[ -f "$SPACE_CREATED_STATE" ]]; then
@@ -128,28 +163,73 @@ else
   fail "create-space finds and focuses the newly created space" "create, display focus, space 2 focus" "$(cat "$TEMP_DIR/create.log")"
 fi
 
+# Option+n must survive yabai's already-focused error, with and without a move.
+AUTO_HOME="$TEMP_DIR/auto-home"
+mkdir -p "$AUTO_HOME/.config/yabai"
+printf '#!/usr/bin/env bash\nexit 0\n' >"$AUTO_HOME/.config/yabai/close_empty_spaces.sh"
+chmod +x "$AUTO_HOME/.config/yabai/close_empty_spaces.sh"
+for sibling in 0 1; do
+  : >"$TEMP_DIR/auto.log"
+  rm -f "$TEMP_DIR/auto-created"
+  if HOME="$AUTO_HOME" PATH="$FAKE_BIN:$PATH" SPACE_DISPLAY_LOG="$TEMP_DIR/auto.log" \
+    SPACE_CREATED_STATE="$TEMP_DIR/auto-created" TEST_HAS_SIBLING="$sibling" \
+    "$MODULE_DIR/bin/create-space" auto; then
+    pass "Option+n completes on the focused display (sibling=$sibling)"
+  else
+    fail "Option+n completes on the focused display (sibling=$sibling)" "zero exit status" "failed"
+  fi
+  assert_contains "$TEMP_DIR/auto.log" '-m space --create' "Option+n creates a space (sibling=$sibling)"
+  assert_contains "$TEMP_DIR/auto.log" '-m space --focus 2' "Option+n focuses the new space (sibling=$sibling)"
+  if [[ "$sibling" == 1 ]]; then
+    assert_contains "$TEMP_DIR/auto.log" '-m window 42 --space 2' "Option+n moves the focused window when a sibling remains"
+  else
+    assert_not_contains "$TEMP_DIR/auto.log" '-m window 42 --space' "Option+n leaves a lone window in place"
+  fi
+done
+
 # Command+Option+n preserves the app's Command+n action and moves the new window.
-cat >"$FAKE_BIN/skhd" <<'EOF'
+cat >"$FAKE_BIN/python3" <<'EOF'
 #!/usr/bin/env bash
-printf '%s\n' "$*" >>"$SPACE_DISPLAY_SKHD_LOG"
+cat >"$SPACE_DISPLAY_KEY_LOG.source"
+printf '%s\n' "$*" >>"$SPACE_DISPLAY_KEY_LOG"
+[[ -f "$SPACE_DISPLAY_LOG.rule" || "${TEST_RULE_FAIL:-0}" == 1 ]] || exit 90
+printf '%s\n' 'post Command+n' >>"$SPACE_DISPLAY_LOG"
+[[ "${TEST_POST_FAIL:-0}" != 1 ]] || exit 1
+rm -f "$SPACE_DISPLAY_LOG.revealed"
 [[ "${TEST_NO_NEW_WINDOW:-0}" == 1 ]] || : >"$NEW_WINDOW_STATE"
 EOF
 cat >"$FAKE_BIN/yabai" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
   '-m query --spaces --space') printf '%s\n' '{"index":1}' ;;
+  '-m space --focus 1') exit 1 ;; # yabai rejects focusing the already active space
+  '-m rule --add --one-shot '*)
+    printf '%s\n' "$*" >>"$SPACE_DISPLAY_LOG"
+    [[ "${TEST_RULE_FAIL:-0}" != 1 ]] || exit 1
+    : >"$SPACE_DISPLAY_LOG.rule" ;;
+  '-m rule --remove '*)
+    printf '%s\n' "$*" >>"$SPACE_DISPLAY_LOG"
+    rm -f "$SPACE_DISPLAY_LOG.rule" ;;
+  '-m window 42 --opacity 0.0')
+    printf '%s\n' "$*" >>"$SPACE_DISPLAY_LOG"
+    : >"$SPACE_DISPLAY_LOG.revealed" ;;
+  '-m window 42 --space '*)
+    printf '%s\n' "$*" >>"$SPACE_DISPLAY_LOG"
+    [[ "${TEST_MOVE_FAIL:-0}" != 1 ]] || exit 1 ;;
   '-m query --windows')
     if [[ -f "$NEW_WINDOW_STATE" ]]; then
-      printf '%s\n' '[{"id":41,"app":"Safari"},{"id":42,"app":"Safari"},{"id":99,"app":"Other"}]'
+      opacity=0.0001
+      [[ ! -f "$SPACE_DISPLAY_LOG.revealed" ]] || opacity=0
+      printf '[{"id":41,"app":"Safari","opacity":0.0001},{"id":42,"app":"Safari","opacity":%s,"space":%s},{"id":99,"app":"Other","opacity":0.0001}]\n' "$opacity" "${TEST_NEW_SPACE:-2}"
     else
       printf '%s\n' '[{"id":41,"app":"Safari"}]'
     fi
     ;;
   '-m query --windows --window')
     if [[ -f "$NEW_WINDOW_STATE" ]]; then
-      printf '%s\n' '{"id":41,"app":"Safari","scratchpad":""}'
+      printf '%s\n' '{"id":41,"pid":123,"app":"Safari","scratchpad":""}'
     else
-      printf '%s\n' '{"id":41,"app":"Safari","scratchpad":""}'
+      printf '%s\n' '{"id":41,"pid":123,"app":"Safari","scratchpad":""}'
     fi
     ;;
   '-m query --windows --space') printf '%s\n' '[{"id":41,"scratchpad":""},{"id":42,"scratchpad":""}]' ;;
@@ -171,28 +251,32 @@ cat >"$NEW_WINDOW_HOME/.config/yabai/close_empty_spaces.sh" <<'EOF'
 #!/usr/bin/env bash
 exit 0
 EOF
-chmod +x "$FAKE_BIN/skhd" "$FAKE_BIN/yabai" "$NEW_WINDOW_HOME/.config/yabai/close_empty_spaces.sh"
+chmod +x "$FAKE_BIN/python3" "$FAKE_BIN/yabai" "$NEW_WINDOW_HOME/.config/yabai/close_empty_spaces.sh"
 : >"$TEMP_DIR/new-window.log"
-: >"$TEMP_DIR/skhd.log"
+: >"$TEMP_DIR/key.log"
 rm -f "$TEMP_DIR/new-window-created" "$TEMP_DIR/new-window-focused"
 HOME="$NEW_WINDOW_HOME" PATH="$FAKE_BIN:$PATH" SPACE_DISPLAY_LOG="$TEMP_DIR/new-window.log" \
-  SPACE_DISPLAY_SKHD_LOG="$TEMP_DIR/skhd.log" SPACE_CREATED_STATE="$TEMP_DIR/new-window-created" \
+  SPACE_DISPLAY_KEY_LOG="$TEMP_DIR/key.log" SPACE_CREATED_STATE="$TEMP_DIR/new-window-created" \
   NEW_WINDOW_STATE="$TEMP_DIR/new-window-focused" "$MODULE_DIR/bin/create-space" new-window
-if grep -Fxq -- '-k cmd - n' "$TEMP_DIR/skhd.log" \
+if grep -Fxq -- '- 123' "$TEMP_DIR/key.log" \
   && grep -Fxq -- '-m window 42 --space 2' "$TEMP_DIR/new-window.log" \
   && grep -Fxq -- '-m space --focus 2' "$TEMP_DIR/new-window.log" \
   && grep -Fxq -- '-m window --focus 42' "$TEMP_DIR/new-window.log"; then
   pass "create-space new-window runs Command+n and moves the newly focused window"
 else
-  fail "create-space new-window runs Command+n and moves the newly focused window" "synthetic Command+n and window 42 on space 2" "$(cat "$TEMP_DIR/skhd.log"; cat "$TEMP_DIR/new-window.log")"
+  fail "create-space new-window runs Command+n and moves the newly focused window" "direct Command+n to PID 123 and window 42 on space 2" "$(cat "$TEMP_DIR/key.log"; cat "$TEMP_DIR/new-window.log")"
 fi
+
+assert_contains "$TEMP_DIR/key.log.source" 'cg.CGEventPostToPid(int(sys.argv[1]), event)' "Command+n bypasses global event taps"
+assert_not_contains "$MODULE_DIR/bin/create-space" 'skhd -k "cmd - n"' "Command+n cannot recursively invoke its skhd binding"
 
 : >"$TEMP_DIR/new-window.log"
 rm -f "$TEMP_DIR/new-window-focused" "$TEMP_DIR/new-window-created"
 HOME="$NEW_WINDOW_HOME" PATH="$FAKE_BIN:$PATH" SPACE_DISPLAY_LOG="$TEMP_DIR/new-window.log" \
-  SPACE_DISPLAY_SKHD_LOG="$TEMP_DIR/skhd.log" SPACE_CREATED_STATE="$TEMP_DIR/new-window-created" \
+  SPACE_DISPLAY_KEY_LOG="$TEMP_DIR/key.log" SPACE_CREATED_STATE="$TEMP_DIR/new-window-created" \
   NEW_WINDOW_STATE="$TEMP_DIR/new-window-focused" "$MODULE_DIR/bin/create-space" current-window
 assert_contains "$TEMP_DIR/new-window.log" '-m window 42 --space 1' "Command+n moves only the new window to the original space"
+assert_contains "$TEMP_DIR/new-window.log" '-m window --focus 42' "Command+n focuses the new window when the original space is already active"
 assert_not_contains "$TEMP_DIR/new-window.log" '--create' "Command+n does not create a space"
 
 cat >"$FAKE_BIN/sleep" <<'EOF'
@@ -203,10 +287,51 @@ chmod +x "$FAKE_BIN/sleep"
 : >"$TEMP_DIR/new-window.log"
 rm -f "$TEMP_DIR/new-window-focused" "$TEMP_DIR/new-window-created"
 HOME="$NEW_WINDOW_HOME" PATH="$FAKE_BIN:$PATH" SPACE_DISPLAY_LOG="$TEMP_DIR/new-window.log" \
-  SPACE_DISPLAY_SKHD_LOG="$TEMP_DIR/skhd.log" SPACE_CREATED_STATE="$TEMP_DIR/new-window-created" \
+  SPACE_DISPLAY_KEY_LOG="$TEMP_DIR/key.log" SPACE_CREATED_STATE="$TEMP_DIR/new-window-created" \
   NEW_WINDOW_STATE="$TEMP_DIR/new-window-focused" TEST_NO_NEW_WINDOW=1 "$MODULE_DIR/bin/create-space" new-window
 assert_not_contains "$TEMP_DIR/new-window.log" '--space' "no new window never relocates an existing window"
 assert_not_contains "$TEMP_DIR/new-window.log" '--create' "no new window never creates an empty space"
+assert_absent "$TEMP_DIR/new-window.log.rule" "timeout removes an unconsumed hiding rule"
+
+# Creation-time hiding must precede the native action, and reveal follows placement.
+for scenario in normal already-placed move-failed post-failed rule-failed; do
+  : >"$TEMP_DIR/new-window.log"
+  rm -f "$TEMP_DIR/new-window-focused" "$TEMP_DIR/new-window-created" "$TEMP_DIR/new-window.log.revealed"
+  move_fail=0; post_fail=0; rule_fail=0; new_space=2
+  case "$scenario" in
+    already-placed) new_space=1 ;;
+    move-failed) move_fail=1 ;;
+    post-failed) post_fail=1 ;;
+    rule-failed) rule_fail=1 ;;
+  esac
+  HOME="$NEW_WINDOW_HOME" PATH="$FAKE_BIN:$PATH" SPACE_DISPLAY_LOG="$TEMP_DIR/new-window.log" \
+    SPACE_DISPLAY_KEY_LOG="$TEMP_DIR/key.log" SPACE_CREATED_STATE="$TEMP_DIR/new-window-created" \
+    NEW_WINDOW_STATE="$TEMP_DIR/new-window-focused" TEST_NEW_SPACE="$new_space" \
+    TEST_MOVE_FAIL="$move_fail" TEST_POST_FAIL="$post_fail" TEST_RULE_FAIL="$rule_fail" \
+    "$MODULE_DIR/bin/create-space" current-window
+  status=$?
+  if [[ "$scenario" == move-failed ]]; then
+    [[ "$status" != 0 ]] && pass "move failure remains an error" || fail "move failure remains an error" "nonzero" "$status"
+  else
+    [[ "$status" == 0 ]] && pass "$scenario completes" || fail "$scenario completes" "zero" "$status"
+  fi
+  assert_absent "$TEMP_DIR/new-window.log.rule" "$scenario leaves no hiding rule"
+  assert_not_contains "$TEMP_DIR/new-window.log" 'window 41 --opacity' "$scenario preserves existing app windows"
+  assert_not_contains "$TEMP_DIR/new-window.log" 'window 99 --opacity' "$scenario preserves other apps"
+  if [[ "$scenario" == normal || "$scenario" == already-placed || "$scenario" == move-failed ]]; then
+    assert_contains "$TEMP_DIR/new-window.log" '-m window 42 --opacity 0.0' "$scenario reveals the new window"
+  fi
+  if [[ "$scenario" == normal ]]; then
+    if awk '/rule --add/ {armed=1} /post Command/ {if (!armed) exit 1; posted=1} /window --focus 42/ {focused=1} /window 42 --opacity/ {if (!posted || !focused) exit 1; revealed=1} END {if (!revealed) exit 1}' "$TEMP_DIR/new-window.log"; then
+      pass "window hides before creation and reveals after focus"
+    else
+      fail "window hides before creation and reveals after focus" "arm, post, focus, reveal" "$(cat "$TEMP_DIR/new-window.log")"
+    fi
+  fi
+  if [[ "$scenario" == already-placed ]]; then
+    assert_not_contains "$TEMP_DIR/new-window.log" 'window 42 --space' "creation-time placement avoids a second move"
+  fi
+done
 
 # Empty-space cleanup deletes high indices first while keeping one occupied space.
 cat >"$FAKE_BIN/yabai" <<'EOF'

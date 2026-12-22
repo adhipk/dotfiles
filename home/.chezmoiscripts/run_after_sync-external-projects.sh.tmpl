@@ -5,6 +5,7 @@ state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/chezmoi/external-projects"
 mkdir -p "$state_dir"
 
 {{ range .externalProjects -}}
+{{- if or (not (get . "private")) (eq (env "DOTFILES_PRIVATE_PROJECTS") "1") (stat (joinPath $.chezmoi.destDir .path ".git")) }}
 project_name="{{ .name }}"
 project_dir="$HOME/{{ .path }}"
 stamp_file="$state_dir/{{ .name }}.revision"
@@ -44,4 +45,5 @@ else
     fi
 fi
 
+{{ end -}}
 {{ end -}}

@@ -12,6 +12,7 @@ requires:
     - bash
     - brew
     - jq
+    - python3
     - yabai
     - zsh
 lifecycle:

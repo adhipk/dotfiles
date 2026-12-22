@@ -575,7 +575,7 @@ enum SKHDParser {
             command.contains("close_empty_spaces") || command.contains("--display") {
             return .spaces
         }
-        if source.contains("app focus") || command.contains("focus_app") || command.contains("app-focus") ||
+        if source.contains("app focus") || command.contains("focus_app") || command.contains("app-focus") || command.contains("app-assign") || command.contains("app-reset") ||
             command.contains("scratchpads") || command.contains("presentation") || command.contains("zen toggle") ||
             command.contains("terminal new") {
             return .apps
@@ -756,13 +756,23 @@ enum ActionDescriber {
         if lower.contains("close_empty_spaces") { return info("Close empty Spaces", "Remove empty Spaces while keeping at least one available.") }
 
         if lower.contains("focus_app") && lower.contains("ghostty") { return info("Focus Ghostty", "Focus or cycle normal Ghostty windows; scratchpads stay excluded.") }
+        if lower.contains("focus_app") && lower.contains("@terminal") { return info("Focus terminal", "Focus or cycle windows for the configured terminal.") }
+        if lower.contains("app-assign backtick") {
+            return info("Assign app to Option+Backtick", "Save the focused window’s app to the backtick shortcut.")
+        }
+        if lower.contains("hotkeys app-reset") {
+            return info("Restore default app shortcuts", "Reset Backtick and slots 1–4 to terminal, browser, editor, Teams, and Slack.")
+        }
+        if let number = capture(#"hotkeys\s+app-assign\s+([1-4])"#, in: command) {
+            return info("Assign app to Option+\(number)", "Save the focused window’s app to shortcut slot \(number).")
+        }
         if lower.contains("app-focus") && lower.contains("@browser") { return info("Focus browser", "Focus or cycle windows for the default browser.") }
         if lower.contains("app-focus") && lower.contains("@editor") { return info("Focus editor", "Focus or cycle windows for the configured editor.") }
         if lower.contains("app-focus") {
             let app = lastQuotedValue(in: command) ?? "app"
             return info("Focus \(app)", "Focus or cycle \(app) windows.")
         }
-        if lower.contains("dotfiles-manager open") { return info("Open dotfiles control panel", "Toggle the unified settings, shortcuts, modules, dependencies, terminal, and agent workspace.") }
+        if lower.contains("dotfiles-manager open") { return info("Open dotfiles Codex", "Toggle a floating Codex window in the dotfiles repository.") }
         if lower.contains("scratchpads open projects") { return info("Open projects scratchpad", "Toggle the black terminal scratchpad on the projects tmux session.") }
         if lower.contains("scratchpads open sessions") { return info("Open session manager", "Toggle the floating tmux session dashboard and cleanup tools.") }
         if lower.contains("focus-open-tmux-window.sh cycle") {

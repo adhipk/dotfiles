@@ -15,10 +15,12 @@
 {{ end -}}
 
 {{- range .externalProjects }}
+{{- if or (not (get . "private")) (eq (env "DOTFILES_PRIVATE_PROJECTS") "1") (stat (joinPath $.chezmoi.destDir .path ".git")) }}
 ["{{ .path }}"]
     type = "git-repo"
     url = "{{ .url }}"
     refreshPeriod = "{{ .refreshPeriod }}"
     ["{{ .path }}".pull]
         args = ["--ff-only"]
+{{ end -}}
 {{ end -}}

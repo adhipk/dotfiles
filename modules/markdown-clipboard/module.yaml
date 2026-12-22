@@ -34,6 +34,10 @@ targets:
     destination: ~/.config/markdown-clipboard/main.swift
     bridge: home/dot_config/markdown-clipboard/main.swift.tmpl
     ownership: exclusive
+  - source: src/raw-html.lua
+    destination: ~/.config/markdown-clipboard/raw-html.lua
+    bridge: home/dot_config/markdown-clipboard/raw-html.lua.tmpl
+    ownership: exclusive
   - source: install/service.sh.tmpl
     destination: chezmoi after-apply lifecycle
     bridge: home/.chezmoiscripts/run_onchange_after_markdown-clipboard.sh.tmpl

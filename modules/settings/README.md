@@ -54,6 +54,24 @@ Changing a hotkey slot or the terminal app rewrites the generated
 `modules/shortcut-guide/generated/shortcuts.{json,md}` artifacts; commit the
 resulting repository diff like any other configuration change.
 
+Examples:
+
+```sh
+dotfiles-settings set editor.gui Zed
+dotfiles-settings set editor.terminal nvim
+dotfiles-settings set terminal.app Ghostty
+dotfiles-settings set hotkeys.backtick "@terminal"
+dotfiles-settings set hotkeys.slot1 "@browser"
+dotfiles-settings set hotkeys.slot2 "@editor"
+```
+
+The `@browser` slot follows the macOS default HTTPS handler; change that in
+macOS System Settings by searching for “Default web browser”. `editor.gui`
+controls the `@editor` shortcut; `editor.terminal` controls `$EDITOR` in new
+shells. To assign an app directly, focus its window and press
+`Option+Shift+Backtick` or `Option+Shift+1..4`. That replaces the slot's previous value, including any
+`@browser` or `@editor` token; the commands above restore those tokens.
+
 ## Writing a fragment
 
 ```yaml
@@ -85,3 +103,7 @@ Rules:
   contracts, cold-home default and override rendering, CLI round-trips and
   input rejection against an isolated data file, apply-failure rollback, and
   `prefs.sh` behavior.
+
+`Option+Shift+0` restores all app shortcut defaults: Backtick → configured
+terminal, 1 → default browser, 2 → configured GUI editor, 3 → Microsoft Teams,
+and 4 → Slack. This reset persists and leaves editor/terminal preferences intact.

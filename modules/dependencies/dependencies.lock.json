@@ -71,11 +71,6 @@
       "installedVersion": null,
       "resolvedVersion": "26163.407.4839.8659"
     },
-    "homebrew:cask:qutebrowser": {
-      "installedPath": null,
-      "installedVersion": null,
-      "resolvedVersion": "3.7.0"
-    },
     "homebrew:cask:raycast": {
       "installedPath": null,
       "installedVersion": null,
@@ -247,27 +242,27 @@
       "resolvedVersion": null
     },
     "local-git:gh-create-repo": {
-      "installedPath": "/Users/adhipkashyap/projects/gh-create-repo",
+      "installedPath": "~/projects/gh-create-repo",
       "installedVersion": "ad85879fe7d91e10362da14f6d3f69840bce478d",
       "resolvedVersion": "ad85879fe7d91e10362da14f6d3f69840bce478d"
     },
     "local-git:kittentts-cli": {
-      "installedPath": "/Users/adhipkashyap/projects/kittentts-cli",
+      "installedPath": "~/projects/kittentts-cli",
       "installedVersion": "f6142dcc697e3c8c760855dd4af2a22bfd1161a7",
       "resolvedVersion": "f6142dcc697e3c8c760855dd4af2a22bfd1161a7"
     },
     "local-git:macos-default-apps": {
-      "installedPath": "/Users/adhipkashyap/projects/macos-default-apps",
+      "installedPath": "~/projects/macos-default-apps",
       "installedVersion": "d74118ca4802f75c17d991fb11128aad3fc39b14",
       "resolvedVersion": "d74118ca4802f75c17d991fb11128aad3fc39b14"
     },
     "local-git:tuxedo-project-todo": {
-      "installedPath": "/Users/adhipkashyap/projects/tuxedo-project-todo",
+      "installedPath": "~/projects/tuxedo-project-todo",
       "installedVersion": "11928c7c05b2dd9faab57466b2d0ee0739461268",
       "resolvedVersion": "11928c7c05b2dd9faab57466b2d0ee0739461268"
     },
     "local-git:unescape-cli": {
-      "installedPath": "/Users/adhipkashyap/projects/unescape-cli",
+      "installedPath": "~/projects/unescape-cli",
       "installedVersion": "c6e028f7fa219a6a506f4e2cca4c62b8a6760e0f",
       "resolvedVersion": "c6e028f7fa219a6a506f4e2cca4c62b8a6760e0f"
     },
@@ -297,22 +292,22 @@
       "resolvedVersion": null
     },
     "module-executable:codium": {
-      "installedPath": "/Users/adhipkashyap/.local/bin/codium",
+      "installedPath": "~/.local/bin/codium",
       "installedVersion": null,
       "resolvedVersion": null
     },
     "module-executable:dotfiles-deps": {
-      "installedPath": "/Users/adhipkashyap/bin/dotfiles-deps",
+      "installedPath": "~/bin/dotfiles-deps",
       "installedVersion": null,
       "resolvedVersion": "7dca2cb30f73231a2cffce92d1da774a63ae4388ad4d055d86d2ed13775335df"
     },
     "module-executable:dotfiles-module": {
-      "installedPath": "/Users/adhipkashyap/bin/dotfiles-module",
+      "installedPath": "~/bin/dotfiles-module",
       "installedVersion": null,
       "resolvedVersion": "f557bbf443467056336aaa47e22fc82e8fe4a9131b2292b86ec65ab47ee9e079"
     },
     "module-executable:dotfiles-uninstall": {
-      "installedPath": "/Users/adhipkashyap/bin/dotfiles-uninstall",
+      "installedPath": "~/bin/dotfiles-uninstall",
       "installedVersion": null,
       "resolvedVersion": "b2fc750bde24f6866c08934a1f356043b2407af422545fbf5560ad869b0f6386"
     },
@@ -352,12 +347,12 @@
       "resolvedVersion": null
     },
     "module-executable:tmux-border-accent": {
-      "installedPath": "/Users/adhipkashyap/bin/tmux-border-accent",
+      "installedPath": "~/bin/tmux-border-accent",
       "installedVersion": null,
       "resolvedVersion": "7a55697bccf9b134cae9b88a228de7fd6f717073ccefb771d847a2a9b0319092"
     },
     "module-executable:tmux-session-template": {
-      "installedPath": "/Users/adhipkashyap/bin/tmux-session-template",
+      "installedPath": "~/bin/tmux-session-template",
       "installedVersion": null,
       "resolvedVersion": "767ba8d6c7eac6a57a105e2222788c9b01641a115ee5aec53960fffd9b15f990"
     },

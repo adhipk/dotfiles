@@ -103,13 +103,12 @@ echo ""
 echo "Testing default rendering..."
 render_profile
 assert_executable "$DESTINATION/bin/dotfiles-settings" "dotfiles-settings command renders"
-assert_contains "$DESTINATION/.config/dotfiles/preferences.toml" 'assistant = "hermes"' "preferences render Hermes as the pluggable default assistant"
-assert_contains "$DESTINATION/.config/dotfiles/preferences.toml" 'hermes_skin = "dotfiles-manager"' "preferences render the managed Hermes splash and theme"
+assert_contains "$DESTINATION/.config/dotfiles/preferences.toml" 'assistant = "codex"' "preferences render Codex as the default assistant"
 assert_contains "$DESTINATION/.config/dotfiles/preferences.toml" 'terminal_editor = "nvim"' "preferences render the default terminal editor"
 assert_contains "$DESTINATION/.zshrc" "export EDITOR=nvim" "zshrc renders the default EDITOR"
 assert_contains "$DESTINATION/.skhdrc" 'alt - 1 : ~/bin/hotkeys app-focus 1 "@browser"' "skhd renders the default slot1"
 assert_contains "$DESTINATION/.skhdrc" 'alt - 3 : ~/bin/hotkeys app-focus 3 "Microsoft Teams"' "skhd renders the default slot3"
-assert_contains "$DESTINATION/.skhdrc" '~/.config/skhd/focus_app.sh "Ghostty"' "skhd renders the default terminal app"
+assert_contains "$DESTINATION/.skhdrc" '~/.config/skhd/focus_app.sh "@terminal"' "skhd follows the configured terminal app"
 assert_contains "$DESTINATION/.tmux.conf" '@catppuccin_flavor "mocha"' "tmux renders the default flavor"
 assert_contains "$DESTINATION/.config/app-focus/config.toml" 'editor = "VSCodium"' "app-focus renders the default GUI editor"
 assert_equals "catppuccin-mocha.sh" "$(readlink "$DESTINATION/.config/colorschemes/colors.sh")" "colorscheme symlink targets the default scheme"
@@ -118,10 +117,9 @@ echo ""
 echo "Testing preference override rendering..."
 render_profile '{"preferences":{"terminalEditor":"hx","guiEditor":"Zed","assistant":"claude","hermes":{"skin":"slate"},"terminalApp":"kitty","appSlots":{"slot1":"@browser","slot2":"@editor","slot3":"Calendar","slot4":"Slack"},"theme":{"tmuxFlavor":"latte","colorscheme":"catppuccin-mocha"}}}'
 assert_contains "$DESTINATION/.config/dotfiles/preferences.toml" 'assistant = "claude"' "assistant override reaches preferences"
-assert_contains "$DESTINATION/.config/dotfiles/preferences.toml" 'hermes_skin = "slate"' "Hermes skin override reaches preferences"
 assert_contains "$DESTINATION/.zshrc" "export EDITOR=hx" "terminal editor override reaches zshrc"
 assert_contains "$DESTINATION/.skhdrc" 'alt - 3 : ~/bin/hotkeys app-focus 3 "Calendar"' "slot3 override reaches skhd"
-assert_contains "$DESTINATION/.skhdrc" '~/.config/skhd/focus_app.sh "kitty"' "terminal app override reaches skhd"
+assert_contains "$DESTINATION/.config/app-focus/config.toml" 'terminal = "kitty"' "terminal app override reaches runtime resolution"
 assert_contains "$DESTINATION/.tmux.conf" '@catppuccin_flavor "latte"' "flavor override reaches tmux"
 assert_contains "$DESTINATION/.config/app-focus/config.toml" 'editor = "Zed"' "GUI editor override reaches app-focus"
 render_profile
@@ -342,6 +340,44 @@ fi
 assert_equals "$before" "$(cat "$TEST_DATA")" "data file is rolled back after apply failure"
 
 echo ""
+echo "Testing app shortcut reset..."
+RESET_DATA="$TEMP_DIR/reset-data.yaml"
+cp "$DOTFILES_DIR/home/.chezmoidata/20-preferences.yaml" "$RESET_DATA"
+yq -i '.preferences.appSlots = {"backtick":"Calendar","slot1":"Calendar","slot2":"Calendar","slot3":"Calendar","slot4":"Calendar"}' "$RESET_DATA"
+reset_cli() {
+  DOTFILES_DIR="$DOTFILES_DIR" DOTFILES_SETTINGS_DATA_FILE="$RESET_DATA" \
+    "$CLI" reset-hotkeys "$@"
+}
+reset_cli --no-apply >/dev/null
+assert_equals '@terminal|@browser|@editor|Microsoft Teams|Slack' \
+  "$(yq -r '.preferences.appSlots | [.backtick, .slot1, .slot2, .slot3, .slot4] | join("|")' "$RESET_DATA")" \
+  "reset restores every app shortcut default"
+assert_equals "$(yq -r '.preferences.terminalApp' "$DOTFILES_DIR/home/.chezmoidata/20-preferences.yaml")" \
+  "$(yq -r '.preferences.terminalApp' "$RESET_DATA")" "reset preserves the default terminal setting"
+yq -i '.preferences.appSlots.slot1 = "Calendar"' "$RESET_DATA"
+before=$(cat "$RESET_DATA")
+if DOTFILES_SETTINGS_CHEZMOI_BIN="$FAKE_BIN/failing-chezmoi" reset_cli >/dev/null 2>&1; then
+  fail "reset rejects failed effective-data verification" "nonzero exit" "succeeded"
+else
+  pass "reset rejects failed effective-data verification"
+fi
+assert_equals "$before" "$(cat "$RESET_DATA")" "failed reset restores all previous assignments"
+cat >"$FAKE_BIN/reset-apply-failure" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$*" == *'data --format json'* ]]; then
+  printf '%s\n' '{"preferences":{"appSlots":{"backtick":"@terminal","slot1":"@browser","slot2":"@editor","slot3":"Microsoft Teams","slot4":"Slack"}}}'
+else
+  exit 1
+fi
+EOF
+chmod +x "$FAKE_BIN/reset-apply-failure"
+if DOTFILES_SETTINGS_CHEZMOI_BIN="$FAKE_BIN/reset-apply-failure" reset_cli >/dev/null 2>&1; then
+  fail "reset rejects failed target apply" "nonzero exit" "succeeded"
+else
+  pass "reset rejects failed target apply"
+fi
+assert_equals "$before" "$(cat "$RESET_DATA")" "failed target apply restores previous assignments"
+
 echo "Testing the shared prefs library..."
 PREFS_LIB="$DOTFILES_DIR/home/dot_local/lib/dotfiles/prefs.sh"
 PREFS_FILE="$TEMP_DIR/preferences.toml"

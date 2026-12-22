@@ -2,6 +2,39 @@
 
 Personal macOS setup managed with [chezmoi](https://www.chezmoi.io/).
 
+## Personal 1.0 goal
+
+The goal is to reproduce my everyday setup on a fresh Mac from this checkout.
+Use [Setup](#setup) for the personal environment. Before calling it portable,
+verify these steps on a clean account and record the macOS version and CPU.
+
+- Start with a clean home directory and no GitHub SSH key. Verify the five
+  public utilities install at their pinned revisions over HTTPS.
+- Run `./bootstrap.sh`, complete the prompted macOS approvals, and check which
+  window actions require the additional yabai scripting addition setup.
+- Log out and back in. Check Ghostty, the tmux session template, Neovim,
+  app switching, window movement, and scratchpads.
+- Reapply with `./install.sh`. Check that local secrets and existing sessions
+  survive and that services and shortcuts still work.
+
+The [qutebrowser integration](modules/qutebrowser/README.md) and private
+Raycast extension are optional. Existing installations are preserved.
+
+## Optional distribution paths
+
+Public packaging, signing, and notarization belong to the separate native app
+release process. They do not gate personal setup.
+Build the development prerelease with `make build-app` or `./bootstrap.sh --app`.
+It manages executable utility packages, settings, shortcuts, and launchd services
+without applying this personal setup. See [Native app](NATIVE_APP.md),
+[Extension authoring](EXTENSION_AUTHORING.md), and [release readiness](RELEASE_READINESS.md).
+For all desktop and terminal utilities, review `./bootstrap --consumer --plan`
+and [Consumer setup](CONSUMER_SETUP.md). The consumer profile uses public HTTPS
+utility sources; agents and work applications are opt-in. Original project code
+uses [Apache-2.0](LICENSE); third-party terms remain in
+[distribution notices](THIRD_PARTY_NOTICES.md).
+The commands under Setup below still install the author's personal environment.
+
 ## Layout
 
 `.chezmoiroot` points chezmoi at `home/`, which declares the desired state of
@@ -38,7 +71,9 @@ nvim/                                 # Neovim configuration linked into ~/.conf
 
 ## Setup
 
-On this checkout:
+Keep the checkout in a permanent directory such as `~/dotfiles`. Several
+installed commands and Neovim reference the source. Review the
+[portability audit](PORTABILITY_AUDIT.md) and run from the checkout
 
 ```bash
 ./bootstrap.sh
@@ -64,6 +99,12 @@ A real `./install.sh` or `make install` reloads the active tmux server and sends
 Ghostty's configuration-reload signal to every running Ghostty process,
 including the scratchpad instance. Shortcut edits therefore take effect after
 install without manually pressing `Cmd+Shift+,`.
+
+The managed Starship prompt uses a cyan directory, purple Git branch, and labeled
+Git status counts. Failed commands show their exit code, commands taking at least
+two seconds show their duration, and runtime versions appear in relevant projects.
+`home/dot_config/starship.toml` is installed by the same bootstrap/apply path;
+prompt edits take effect at the next shell prompt.
 
 On another Mac, clone to the path used by the scratchpad workflow and run the
 same bootstrap:
@@ -147,7 +188,10 @@ not run the utility installers or create a second installed copy. Disabling a
 module or removing the whole dotfiles application unlinks the managed commands
 while preserving the useful project checkouts.
 
-The Lucide Excalidraw Raycast project is expected at:
+The private Lucide Excalidraw Raycast extension is skipped on a new Mac.
+With GitHub SSH access, opt in using `DOTFILES_PRIVATE_PROJECTS=1 ./install.sh`
+after bootstrap. Existing checkouts continue to receive updates, commit pins
+and build steps automatically at the following location.
 
 ```text
 ~/.local/share/raycast-extensions/raycast-lucide-excalidraw

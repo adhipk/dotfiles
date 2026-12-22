@@ -151,6 +151,7 @@ cat >"$ROOT/modules/dependencies/dependencies.lock.json" <<'EOF'
     "vscodium:publisher.extension": {"installedVersion":"3.0.0","resolvedVersion":null,"installedPath":null},
     "yazi:owner/yazi-plugin": {"installedVersion":null,"resolvedVersion":"11111111111111111111111111111111","installedPath":null},
     "neovim:nvim-plugin": {"installedVersion":null,"resolvedVersion":"2222222222222222222222222222222222222222","installedPath":null},
+    "module-executable:missing-cli": {"installedVersion":null,"resolvedVersion":null,"installedPath":"/Users/another/bin/missing-cli"},
     "stale:removed-declaration": {"installedVersion":"old","resolvedVersion":null,"installedPath":null}
   }
 }
@@ -225,7 +226,7 @@ assert_json '.offline == true and .schemaVersion == 1' "status exposes a stable 
 assert_json 'any(.dependencies[]; .id == "homebrew:formula:foo" and .installedVersion == "1.0.0" and .pinStatus == "rolling")' "status inventories Brewfile formula snapshots"
 assert_json 'any(.dependencies[]; .id == "homebrew:formula:missing-formula" and .resolvedVersion == "9.0.0" and .state == "missing")' "a resolvable Homebrew formula is not misreported as installed"
 assert_json 'any(.dependencies[]; .id == "homebrew:cask:example-app") and any(.dependencies[]; .id == "homebrew:tap:owner/tap")' "status inventories Homebrew casks and taps"
-assert_json 'any(.dependencies[]; .id == "module-executable:missing-cli" and .owners == ["alpha"] and .state == "missing")' "status centralizes missing module requirements with owners"
+assert_json 'any(.dependencies[]; .id == "module-executable:missing-cli" and .owners == ["alpha"] and .state == "missing" and .installedPath == null)' "status centralizes missing module requirements with owners"
 assert_json 'any(.dependencies[]; .id == "module-library:core.sh" and .pinStatus == "source-hash")' "status inventories shared module libraries"
 assert_json 'any(.dependencies[]; .id == "module-executable:cksum" and .pinStatus == "platform-owned")' "status classifies POSIX checksum tooling as platform-owned"
 assert_json 'any(.dependencies[]; .id == "module-executable:bc" and .pinStatus == "platform-owned")' "status classifies the macOS bc runtime as platform-owned"
@@ -287,7 +288,7 @@ cp "$TEMP_DIR/install.good" "$ROOT/install.sh"
 run_deps snapshot --json
 assert_eq 0 "$STATUS" "snapshot succeeds entirely through fake local managers"
 assert_json '.dependencies["homebrew:tap:owner/tap"].installedVersion == "present"' "snapshot matches Homebrew taps case-insensitively"
-assert_json '.dependencies["local-git:plugin-cli"].installedVersion == "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" and .dependencies["local-git:plugin-cli"].resolvedVersion == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" and (.dependencies["local-git:plugin-cli"].installedPath | endswith("/projects/plugin-cli"))' "snapshot captures the local Git HEAD, declared commit, and checkout path"
+assert_json '.dependencies["local-git:plugin-cli"].installedVersion == "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" and .dependencies["local-git:plugin-cli"].resolvedVersion == "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" and .dependencies["local-git:plugin-cli"].installedPath == "~/projects/plugin-cli"' "snapshot captures the local Git HEAD, declared commit, and checkout path"
 
 : >"$TOOL_LOG"
 CODIUM_FAIL=1 run_deps snapshot --json

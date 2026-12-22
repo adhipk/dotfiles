@@ -75,6 +75,10 @@ default_app_for_url() {
 }
 
 case "$ARG" in
+    @terminal)
+        APP="$TERMINAL_APP"
+        LAUNCH_CMD="$HOME/bin/hotkeys terminal new"
+        ;;
     @browser)
         APP=$(default_app_for_url scheme "https://google.com")
         LAUNCH_CMD="open https://google.com"

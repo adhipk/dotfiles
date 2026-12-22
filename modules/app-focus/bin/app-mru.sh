@@ -50,6 +50,7 @@ app_mru_eligible_ids() {
       | select(.app == $app)
       | select(."is-minimized" == false)
       | select(."is-hidden" == false)
+    | select((.subrole // "AXStandardWindow") == "AXStandardWindow")
       | select((.scratchpad // "") == "")
     ]
     | sort_by(.id)
@@ -200,12 +201,14 @@ app_mru_update_from_focus() {
   app=$(jq -r '
     select(."is-minimized" == false)
     | select(."is-hidden" == false)
+    | select((.subrole // "AXStandardWindow") == "AXStandardWindow")
     | select((.scratchpad // "") == "")
     | .app // empty
   ' <<<"$focused_json")
   wid=$(jq -r '
     select(."is-minimized" == false)
     | select(."is-hidden" == false)
+    | select((.subrole // "AXStandardWindow") == "AXStandardWindow")
     | select((.scratchpad // "") == "")
     | .id // empty
   ' <<<"$focused_json")
@@ -219,25 +222,11 @@ app_mru_update_from_focus() {
 
 app_mru_focus_window() {
   local win_id="$1"
-  local windows_json current_space current_display target_space target_display
-
-  windows_json=$(yabai -m query --windows)
-  current_space=$(yabai -m query --spaces --space | jq -r '.index')
-  current_display=$(yabai -m query --displays --display | jq -r '.index')
-
-  target_space=$(jq -r --argjson win_id "$win_id" \
-    '[.[] | select(.id == $win_id)] | first | .space // empty' <<<"$windows_json")
-  target_display=$(jq -r --argjson win_id "$win_id" \
-    '[.[] | select(.id == $win_id)] | first | .display // empty' <<<"$windows_json")
 
   app_mru_suppress_focus_updates_until "$win_id"
 
-  if [[ -n "$target_space" && "$target_space" != "$current_space" ]]; then
-    yabai -m space --focus "$target_space"
-  elif [[ -n "$target_display" && "$target_display" != "$current_display" ]]; then
-    yabai -m display --focus "$target_display"
-  fi
-
+  # Focusing the window also selects its current Space and display. A separate
+  # Space focus starts another transition and can race application activation.
   yabai -m window --focus "$win_id"
 }
 
@@ -259,6 +248,7 @@ app_mru_focused_is_eligible_for_app() {
       and .app == $app
       and ."is-minimized" == false
       and ."is-hidden" == false
+      and ((.subrole // "AXStandardWindow") == "AXStandardWindow")
       and ((.scratchpad // "") | length == 0)
     )
   ' <<<"$(yabai -m query --windows)" >/dev/null

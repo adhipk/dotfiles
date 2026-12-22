@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # man-me: name=hotkeys
 # man-me: category=Hotkeys and Keybindings
-# man-me: usage=hotkeys app-focus SLOT APP; hotkeys zen on|off|toggle|status; hotkeys terminal new
+# man-me: usage=hotkeys app-focus SLOT APP; hotkeys app-assign SLOT; hotkeys zen on|off|toggle|status; hotkeys terminal new
 # man-me: description=Shared skhd action router for app focus, zen mode, presentation mode, and terminal spawning.
 # man-me: tags=hotkeys hotkey keyboard shortcut shortcuts keybinding keybindings skhd zen presentation app-focus terminal
 
@@ -33,6 +33,8 @@ usage() {
   cat <<'EOF'
 Usage:
   hotkeys app-focus SLOT APP
+  hotkeys app-assign SLOT
+  hotkeys app-reset
   hotkeys presentation toggle
   hotkeys zen on|off|toggle|status
   hotkeys terminal new
@@ -113,6 +115,40 @@ slot_is_zen_blocked() {
     [[ "$slot" == "$blocked" ]] && return 0
   done
   return 1
+}
+
+assign_app() {
+  local slot="${1:-}" app settings_command setting label
+  case "$slot" in
+    backtick) setting=hotkeys.backtick; label='Option+Backtick' ;;
+    1|2|3|4) setting="hotkeys.slot$slot"; label="Option+$slot" ;;
+    *) printf 'hotkeys: expected app slot backtick or 1..4\n' >&2; return 1 ;;
+  esac
+
+  # Capture before settings apply/reload so the originating app is retained.
+  if ! app=$(yabai -m query --windows --window | jq -er '.app | select(type == "string" and length > 0)'); then
+    notify "App shortcut" "Could not read the focused window"
+    return 1
+  fi
+  settings_command="$HOME/bin/dotfiles-settings"
+  if [[ ! -x "$settings_command" ]]; then
+    printf 'hotkeys: app assignment requires dotfiles-settings\n' >&2
+    notify "App shortcut" "Enable the settings module to assign apps"
+    return 1
+  fi
+  if ! "$settings_command" set "$setting" "$app"; then
+    notify "App shortcut" "Could not save $label"
+    return 1
+  fi
+  notify "App shortcut" "$label assigned to $app"
+}
+
+reset_apps() {
+  if ! "$HOME/bin/dotfiles-settings" reset-hotkeys; then
+    notify "App shortcuts" "Could not restore defaults"
+    return 1
+  fi
+  notify "App shortcuts" "Default shortcuts restored"
 }
 
 app_focus() {
@@ -220,6 +256,12 @@ main() {
   local action="${2:-}"
 
   case "$group:$action" in
+    app-reset:)
+      reset_apps
+      ;;
+    app-assign:*)
+      assign_app "$action"
+      ;;
     app-focus:*)
       shift
       app_focus "$@"
